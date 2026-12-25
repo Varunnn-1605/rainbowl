@@ -1,0 +1,7 @@
+date,city,rain_mm,tmax_c,hot_from_c,verdict,judged_at,seal
+2026-12-24,George Town,0.9,32.8,32.4,H,2026-12-25T17:39Z,ef6d6db5f01bdf20c4b7
+2026-12-24,Johor Bahru,24.7,32.7,31.5,S,2026-12-25T17:39Z,ce0d0c7bb6605e261caf
+2026-12-24,Kota Bharu,18.2,31.3,31.9,R,2026-12-25T17:39Z,3738552d2b10f2b7c3a0
+2026-12-24,Kota Kinabalu,0.6,31.9,31.6,H,2026-12-25T17:39Z,48223e5f8ae1750009e9
+2026-12-24,Kuala Lumpur,6.3,30.0,32.9,-,2026-12-25T17:39Z,20c7e2bc52bca2132dc8
+2026-12-24,Kuching,23.3,32.3,32.0,S,2026-12-25T17:39Z,c85971fadbc7e80c1a1b
