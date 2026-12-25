@@ -1,0 +1,38 @@
+name: Nightly weather
+on:
+  schedule:
+    - cron: "17 21 * * *"   # 5:17 am in Malaysia: yesterday is complete by then
+    - cron: "43 3 * * *"    # 11:43 am: a second try, in case the first was late or skipped
+  workflow_dispatch:        # a button to run it by hand
+permissions:
+  contents: write           # save the new day
+  pages: write              # refresh the live page
+concurrency:
+  group: nightly
+jobs:
+  weather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: job/requirements.txt
+      - run: pip install -q -r job/requirements.txt
+      - name: Add new days
+        run: python job/nightly.py --site data --state job/state
+      - name: Save and refresh the page
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data job/state
+          if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Weather to $(python -c "import json;print(json.load(open('data/days.json'))['data_to'])")"
+          git push
+          # commits made by a workflow don't rebuild the page on their own
+          gh api -X POST "repos/${{ github.repository }}/pages/builds"
