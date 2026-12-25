@@ -1,7 +1,7 @@
-// The page: reads the controls, asks replay.js for the month, and shows one frame of it.
+// The page: reads the controls, asks replay.js for the month, and shows one day of it.
+// The money comes only from rules.js and replay.js. The 3D pictures in look/ are told what to show.
 import { PAYS } from "./rules.js";
 import { playMonth, historyOf, daysIn } from "./replay.js";
-import { drawStreet, drawBowls, fillBowls, makeRain } from "./scene.js";
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -11,7 +11,10 @@ const pct = share => Math.round(share * 100) + "%";
 const dateOf = (month, day) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 1, day));
 const say = (date, options) => date.toLocaleDateString("en-GB", { timeZone: "UTC", ...options });
 const monthName = month => say(dateOf(month, 1), { month: "long", year: "numeric" });
+const mm = r => (r < 20 && r >= 19.5) || (r < 10 && r >= 9.5) ? r.toFixed(1) : r.toFixed(0);        // never round up to the next kind of day
 const slug = text => text.toLowerCase().replaceAll(" ", "-");
+const move = (e, x, y) => { e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
+const still = matchMedia("(prefers-reduced-motion:reduce)");
 
 const START = {
   city: "Kuala Lumpur", month: "2024-04", trigger: "both", limit: 2000, donors: 100, pot: 50000,
@@ -27,7 +30,8 @@ const START = {
 const SKY = { S: "storm", R: "rain", H: "hot", "-": "calm" };
 const KEY = "rainbowl-replay-1";
 
-let data, s = structuredClone(START), play = null, at = 0, timer = 0, rainfall;
+let data, s = structuredClone(START), play = null, at = 0, before = -1, timer = 0, view = "both", met = -1;
+const look = { stage: null, gauges: null, river: null, jars: null, field: null };   // the 3D pictures, once they have loaded
 
 /* ---------- remember settings in this browser, and share a month by link ---------- */
 function remember() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: nothing to do */ } }
@@ -38,15 +42,23 @@ function recall() {
   } catch { /* unreadable: start fresh */ }
 }
 function readLink() {
-  const hash = location.hash.slice(1), city = Object.keys(data.prices).find(c => hash.startsWith(slug(c) + "-")), month = city && hash.slice(slug(city).length + 1);
-  if (!city || !data.prices[city][month] || (city === s.city && month === s.month)) return false;
-  s.city = city; s.month = month; return true;
+  const [place, extra] = location.hash.slice(1).split("?"), city = Object.keys(data.prices).find(c => place.startsWith(slug(c) + "-")), month = city && place.slice(slug(city).length + 1);
+  if (!city || !data.prices[city][month]) return false;
+  const q = new URLSearchParams(extra || ""), num = (key, lo, hi, step, times) => { const n = +q.get(key); return q.has(key) && Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n / step) * step * times : null; };
+  const next = { city, month, trigger: PAYS[q.get("for")] ? q.get("for") : s.trigger, limit: num("limit", 5, 200, 5, 100) ?? s.limit, donors: num("donors", 10, 1000, 10, 1) ?? s.donors, pot: num("pot", 0, 5000, 100, 100) ?? s.pot };
+  if (Object.keys(next).every(k => next[k] === s[k])) return false;
+  Object.assign(s, next); return true;
 }
 function writeLink() { const hash = `#${slug(s.city)}-${s.month}`; if (location.hash !== hash) history.replaceState(null, "", hash); }
+async function invite() {
+  const url = `${location.origin}${location.pathname}#${slug(s.city)}-${s.month}?limit=${s.limit / 100}&donors=${s.donors}&pot=${s.pot / 100}&for=${s.trigger}`, text = `${monthName(s.month)} in ${s.city}: see what the weather would have raised.`;
+  try { if (navigator.share && matchMedia("(pointer:coarse)").matches) { await navigator.share({ title: "RainBowl replay", text, url }); return; } await navigator.clipboard.writeText(url); $("invited").textContent = "Link copied. It opens this month with these settings."; }
+  catch (e) { if (e.name !== "AbortError") $("invited").replaceChildren("Copy this link: ", el("a", { href: url, textContent: url })); }
+}
 
 /* ---------- one step of work: settings changed, or the day changed ---------- */
 function rebuild() {                       // settings changed: work out the whole month again
-  play = playMonth(data, s);
+  play = playMonth(data, s); before = -1;
   at = Math.min(at, lastStep());
   remember(); showControls(); showStrip(); showHistory(); show();
 }
@@ -54,25 +66,23 @@ const lastStep = () => play.frames.length - 1 + (play.complete ? 1 : 0);   // on
 const atEnd = () => at > play.frames.length - 1;
 
 function show() {                          // the day changed: show one frame
-  const f = play.frames[Math.min(at, play.frames.length - 1)], end = atEnd() ? play.end : null;
-  showWords(f, end); showBill(f); showForecast(f); showMoney(f, end); showLedger(f, end);
-  const bowls = end || f;
-  fillBowls($("bowls"), s.animals.map((a, i) => a.cost ? Math.min(1, (a.have + bowls.gets[i]) / a.cost) : 1));
-  const sky = end || !f.day ? "calm" : SKY[f.verdict];
-  $("stage").dataset.sky = sky; rainfall(sky === "rain" || sky === "storm" ? f.rain : 0);
+  const f = play.frames[Math.min(at, play.frames.length - 1)], end = atEnd() ? play.end : null, stepped = at === before + 1 && before >= 0;
+  showWords(f, end); showBill(f, stepped); showBowls(f, end, stepped); showForecast(f); showMoney(f, end, stepped); showLedger(f, end);
+  const sky = end ? "end" : !f.day ? "calm" : SKY[f.verdict];
+  $("stage").dataset.sky = sky; look.stage?.weather(sky, f.rain || 0); look.gauges?.day(at); look.river?.show(f.count, play.forecast, sky === "rain" || sky === "storm");
   $("day").value = at; $("day").setAttribute("aria-valuetext", `${$("date").textContent}. ${$("verdict").textContent}`);
-  [...$("cells").children].forEach((c, i) => { c.classList.toggle("on", i + 1 === at); c.classList.toggle("past", i + 1 <= at); });
+  [...$("ticks").children].forEach(t => t.classList.toggle("on", +t.dataset.day === at)); before = at;
 }
 
 /* ---------- playing ---------- */
 function setPlaying(on) {
-  clearTimeout(timer); timer = 0;
-  if (on) { if (at >= lastStep()) { at = 0; show(); } timer = setTimeout(tick, 350); }
+  clearTimeout(timer); timer = 0; $("now").setAttribute("aria-live", on ? "off" : "polite");
+  if (on) { if (at >= lastStep()) { at = 0; before = -1; show(); } timer = setTimeout(tick, 420); }
   $("play-word").textContent = on ? "Pause" : at >= lastStep() ? "Again" : "Play";
   $("play-icon").setAttribute("d", on ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4v16l13-8z");
 }
 function tick() { at++; show(); at >= lastStep() ? setPlaying(false) : timer = setTimeout(tick, +$("speed").value); }
-function open(city, month) { s.city = city; s.month = month; at = 0; writeLink(); rebuild(); setPlaying(true); }
+function open(city, month) { s.city = city; s.month = month; at = 0; writeLink(); look.stage?.setCity(slug(city)); meet(-1); rebuild(); setPlaying(true); }
 
 /* ---------- what each part of the page shows ---------- */
 function showWords(f, end) {
@@ -85,7 +95,7 @@ function showWords(f, end) {
     text = `The model expects ${c.p10} to ${c.p90} weather days, so each one costs ${rm(price, 2)}. Press play to see what came.`;
   } else {
     date = say(dateOf(s.month, f.day), { weekday: "short", day: "numeric", month: "long", year: "numeric" });
-    head = { S: `Storm day, ${f.rain.toFixed(0)} mm`, R: `Rain day, ${f.rain.toFixed(0)} mm`, H: `Hot day, ${f.tmax.toFixed(1)} °C`, "-": "Quiet day" }[f.verdict];
+    head = { S: `Storm day, ${mm(f.rain)} mm`, R: `Rain day, ${mm(f.rain)} mm`, H: `Hot day, ${f.tmax.toFixed(1)} °C`, "-": "Quiet day" }[f.verdict];
     if (f.charge) text = `${rm(f.charge, 2)} goes on each bill.` + (f.match ? ` The sponsor ${f.match === f.today ? "doubles it" : "adds the last of the pot"}.` : f.verdict === "S" && s.pot ? " The sponsor's pot is empty." : "");
     else if (!PAYS[s.trigger].has(f.verdict)) text = f.verdict === "H" ? "This pledge only counts rain, so nothing is billed." : `${f.rain.toFixed(1)} mm of rain and ${f.tmax.toFixed(1)} °C. Nothing is billed.`;
     else text = "The limit is already reached, so nothing more is billed.";
@@ -94,30 +104,40 @@ function showWords(f, end) {
   $("date").textContent = date; $("verdict").textContent = head; $("effect").textContent = text;
 }
 
-function showBill(f) {
+function showBill(f, stepped) {
+  const WORD = { S: "Storm", R: "Rain", H: "Heat" }, charges = play.frames.slice(1, f.day + 1).filter(d => d.charge > 0).slice(-5);
+  const lines = charges.map((d, i) => el("li", { className: stepped && !atEnd() && i === charges.length - 1 && d.day === f.day ? "new" : "" }, el("span", { textContent: say(dateOf(s.month, d.day), { day: "numeric", month: "short" }) }), el("span", { textContent: `${WORD[d.verdict]}, ${d.verdict === "H" ? d.tmax.toFixed(0) + " °C" : mm(d.rain) + " mm"}` }), el("span", { textContent: (d.charge / 100).toFixed(2) })));
+  $("lines").replaceChildren(...lines.length ? lines : [el("li", { className: "none", textContent: "Nothing billed yet." })]);
   $("billed").textContent = rm(f.billed, 2); $("limit-of").textContent = `of ${rm(s.limit)}`; $("bill-bar").style.width = pct(f.billed / s.limit);
-  $("bill-note").textContent = f.billed >= s.limit ? "One donor's bill. Limit reached, no more charges." : `One donor's bill. ${rm(play.price, 2)} per weather day.`;
+  $("bill-note").textContent = f.billed >= s.limit ? "Limit reached, no more charges." : `${rm(play.price, 2)} per weather day.`;
 }
+
+const fullness = (a, got) => a.cost ? Math.min(1, (a.have + got) / a.cost) : 1;
+function showBowls(f, end, stepped) {
+  const gets = (end || f).gets, levels = s.animals.map((a, i) => fullness(a, gets[i])); look.stage?.levels(levels, !stepped);
+  [...$("bowls").children].forEach((li, i) => { const b = li.firstChild; b.lastChild.textContent = pct(levels[i]) + " full"; b.setAttribute("aria-label", `${s.animals[i].name}, ${s.animals[i].kind}, bowl ${pct(levels[i])} full. Meet ${s.animals[i].name}`); });
+  if (met >= 0) { const a = s.animals[met], got = gets[met]; $("meet-name").textContent = a.name; $("meet-need").textContent = `${a.need}: ${rm(a.cost)} this month`; $("meet-had").style.width = pct(a.cost ? a.have / a.cost : 1); $("meet-got").style.width = pct(a.cost ? got / a.cost : 0);
+    const gap = a.cost - a.have - got; $("meet-money").textContent = `${a.name} already had ${rm(a.have)}. The weather has added ${whole(got)}${gap > 50 ? `, so ${whole(gap)} is still missing` : ", so the bowl is full"}.`; }
+}
+function meet(i) { if (i === met && i >= 0) i = -1; met = i; look.stage?.focus(i); $("meet").hidden = i < 0; $("stage").classList.toggle("meeting", i >= 0); if (i >= 0) { const f = play.frames[Math.min(at, play.frames.length - 1)]; showBowls(f, atEnd() ? play.end : null, true); } }
 
 function showForecast(f) {
-  const { p10, p50, p90 } = play.forecast, x = n => n / 31 * 100 + "%", n = f.count, over = at >= play.frames.length - 1 && play.complete;
+  const { p10, p90 } = play.forecast, n = f.count, over = at >= play.frames.length - 1 && play.complete;
   $("forecast-title").textContent = over ? `The model expected ${p10} to ${p90} weather days. ${n} came${n < p10 ? ", fewer than it allowed for" : n > p90 ? ", more than it allowed for" : ""}.` : `${n} weather day${n === 1 ? "" : "s"} so far. The model expected ${p10} to ${p90} by month end.`;
-  $("range").style.left = x(p10); $("range").style.width = x(Math.max(.4, p90 - p10)); $("middle").style.left = x(p50); $("count").style.left = x(n);
-  $("range-low").textContent = p10; $("range-low").style.left = x(p10); $("range-high").textContent = p90; $("range-high").style.left = x(p90);
-  $("forecast-text").textContent = `The band is where the count should land in 8 months out of 10, and the upright line is the middle of the forecast. It was made on the first of the month from earlier weather only. The red dot is the real count.`;
 }
 
-function showMoney(f, end) {
-  const promised = Math.round(.95 * play.forecast.expected * s.limit * s.donors), scale = Math.max(s.limit * s.donors, f.pledged + f.matched, promised);
-  const rows = [["Billed to donors", f.pledged, "var(--red)"], ["Added by the storm sponsor", f.matched, "var(--storm)"], ["Promised to rescuers", promised, "var(--rain)"]];
-  if (end) rows.push([end.toReserve >= 0 ? "Goes into the reserve" : "Comes from the reserve", Math.abs(end.toReserve), "var(--hot)"]);
-  $("money-title").textContent = end ? `${whole(end.paid)} reaches the animals this month` : `${whole(f.pledged + f.matched)} raised so far from ${s.donors.toLocaleString("en-MY")} donors${s.pot ? " and a sponsor" : ""}`;
-  $("flows").replaceChildren(...rows.map(([name, value, colour]) => { const bar = el("i"); bar.style.width = value / scale * 100 + "%"; bar.style.background = colour; return el("div", { className: "flow" }, el("span", { textContent: name }), el("div", {}, bar), el("b", { textContent: whole(value) })); }));
+function showMoney(f, end, stepped) {
+  const promised = Math.round(.95 * play.forecast.expected * s.limit * s.donors), raised = f.pledged + f.matched, cap = Math.max(s.limit * s.donors, raised, promised, end ? end.paid : 0, s.pot) * 1.04;
+  $("money-title").textContent = end ? `${whole(end.paid)} reaches the animals this month` : `${whole(raised)} raised so far from ${s.donors.toLocaleString("en-MY")} donors${s.pot ? " and a sponsor" : ""}`;
   const left = (end || f).left;
-  $("money-text").textContent = (left > 0 ? `Every bowl is full, so ${whole(left)} waits for the next animals. ` : "") + (!s.pot ? "There is no storm sponsor. " : f.pot ? `${whole(f.pot)} is left in the sponsor's pot. ` : "The sponsor's pot is empty. ") + "Rescuers are promised the same amount whatever the weather does.";
+  $("money-text").textContent = (left > 0 ? `Every bowl is full, so ${whole(left)} waits for the next animals. ` : "") + (end ? (end.toReserve >= 0 ? `The month raised more than was promised, so ${whole(end.toReserve)} goes into the reserve.` : `The month fell short of the promise, so the reserve puts in ${whole(-end.toReserve)}.`) : `On storm days the sponsor's silver coins join the donors' gold ones. At month end the animals get what was promised, plus every silver coin.`);
+  const was = before >= 0 ? play.frames[Math.min(before, play.frames.length - 1)] : null, moved = stepped && was ? { pledged: !end && f.pledged > was.pledged, matched: !end && f.matched > was.matched, end: end ? (end.toReserve >= 0 ? 1 : -1) : 0 } : null;
+  const START_RESERVE = .34; look.jars?.show({ pot: f.pot / cap, month: end ? 0 : raised / cap, animals: end ? end.paid / cap : 0, reserve: START_RESERVE + (end ? end.toReserve / cap : 0), promise: promised / cap, sponsorShare: raised ? f.matched / raised : 0, donors: s.donors, moved });
+  const text = [["Storm sponsor", s.pot ? `${whole(f.pot)} left` : "No sponsor"], ["This month", end ? "Shared out" : whole(raised)], ["For the animals", end ? whole(end.paid) : "Paid at month end"], ["Reserve", end ? (end.toReserve >= 0 ? "+" : "") + whole(end.toReserve) : "Covers any gap"]];
+  [...$("jar-labels").children].slice(0, 4).forEach((d, i) => { d.firstChild.textContent = text[i][1]; d.lastChild.textContent = text[i][0]; }); $("jar-labels").lastChild.textContent = `Promised ${whole(promised)}`;
 }
 
-function showLedger(f, end) {
+function showLedger(f) {
   const rows = play.frames.slice(1, f.day + 1).filter(d => d.charge > 0).reverse().map(d => el("tr", {},
     el("td", { textContent: say(dateOf(s.month, d.day), { day: "numeric", month: "short" }) }),
     el("td", {}, el("span", { className: "dot " + d.verdict }), d.verdict === "H" ? `${d.tmax.toFixed(1)} °C` : `${d.rain.toFixed(1)} mm`),
@@ -127,33 +147,26 @@ function showLedger(f, end) {
 }
 
 function showStrip() {
-  const n = daysIn(s.month), cells = [];
-  for (let d = 1; d <= n; d++) {
-    const w = play.frames[d], bar = el("i"); if (w) bar.style.height = Math.max(5, Math.min(100, Math.sqrt(w.rain / 90) * 100)) + "%";
-    cells.push(el("div", { className: `cell ${w ? w.verdict : "gone"}` }, bar, ...(d === 1 || d % 5 === 0 && d < 30 ? [el("span", { textContent: d })] : [])));
-  }
-  if (play.complete) cells.push(el("div", { className: "cell gone" }, el("i"), el("span", { textContent: "End" })));
-  $("cells").replaceChildren(...cells); $("day").max = lastStep();
+  const n = daysIn(s.month); $("day").max = lastStep(); look.gauges?.month(play.frames.slice(1), n);
+  $("ticks").replaceChildren(...Array.from({ length: n }, (_, i) => i + 1).filter(d => d === 1 || d % 5 === 0).map(d => { const e = el("span", { textContent: d }); e.dataset.day = d; return e; }));
 }
 
 function showHistory() {
-  const kinds = [["both", "Rain or shine"], ["rain", "Rain only"]], done = {};
-  $("charts").replaceChildren(...kinds.map(([trigger, name]) => {
-    const months = historyOf(data, { ...s, trigger }), past = months.filter(m => m.complete), avg = past.reduce((a, m) => a + m.share, 0) / past.length, low = past.reduce((a, m) => m.share < a.share ? m : a);
-    done[trigger] = { avg, low, bad: past.filter(m => m.share < .6).length };
-    const bars = el("div", { className: "bars" }, ...months.map(m => { const b = el("i", { title: `${monthName(m.month)}: ${pct(m.share)}${m.complete ? "" : " so far"}`, className: (m.complete ? m.share < .6 ? "low " : "" : "part ") + (m.month === s.month && trigger === s.trigger ? "sel" : "") }); b.style.height = m.share * 100 + "%"; return b; }));
-    bars.onclick = e => { const r = bars.getBoundingClientRect(), m = months[Math.min(months.length - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * months.length)))]; s.trigger = trigger; open(s.city, m.month); $("stage").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); };
-    const years = el("div", { className: "years" }, ...[...new Set(months.map(m => m.month.slice(0, 4)))].map(y => { const x = el("span", { textContent: y }); x.style.flex = months.filter(m => m.month.startsWith(y)).length; return x; }));
-    return el("div", { className: "hist " + trigger }, el("h3", { textContent: `${name}: ${pct(avg)} on average, ${pct(low.share)} in the worst month (${monthName(low.month)})` }), bars, years);
-  }));
-  const { both, rain } = done, times = n => n === 1 ? "1 month" : `${n} months`;
+  const kinds = ["both", "rain"], done = {};
+  for (const trigger of kinds) { const months = historyOf(data, { ...s, trigger }), past = months.filter(m => m.complete); done[trigger] = { months, avg: past.reduce((a, m) => a + m.share, 0) / past.length, low: past.reduce((a, m) => m.share < a.share ? m : a), bad: past.filter(m => m.share < .6).length }; }
+  const { both, rain } = done, times = n => n === 1 ? "1 month" : `${n} months`, d = done[view];
   $("history-title").textContent = `In ${s.city}, rain-only pledges fell below 60% in ${times(rain.bad)}. Counting hot days cut that to ${both.bad}.`;
+  $("history-note").textContent = `${view === "both" ? "Rain or shine" : "Rain only"}: ${pct(d.avg)} collected on average, ${pct(d.low.share)} in the worst month (${monthName(d.low.month)}).`;
+  $("view-" + view).checked = true; look.field?.show(d.months, s.month);
+  const short = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], years = [...new Set(d.months.map(m => m.month.slice(0, 4)))];
+  $("all-months").replaceChildren(el("caption", { textContent: `${view === "both" ? "Rain or shine" : "Rain only"}, share of the limit collected` }), el("thead", {}, el("tr", {}, el("th", { textContent: "Year" }), ...short.map(m => el("th", { textContent: m })))), el("tbody", {}, ...years.map(y => el("tr", {}, el("th", { textContent: y }), ...short.map((_, i) => { const m = d.months.find(q => q.month === `${y}-${String(i + 1).padStart(2, "0")}`); return el("td", { textContent: m ? pct(m.share) : "", className: m && !m.complete ? "part" : m && m.share < .6 ? "low" : "" }); })))));
 }
 
+const slide = id => { const e = $(id); e.style.setProperty("--p", (e.value - e.min) / (e.max - e.min) * 100 + "%"); };
 function showControls() {
   $("city").value = s.city; $("month").value = s.month; $("trigger-both").checked = s.trigger === "both"; $("trigger-rain").checked = s.trigger === "rain";
   $("limit").value = s.limit / 100; $("limit-out").textContent = rm(s.limit); $("donors").value = s.donors; $("donors-out").textContent = s.donors.toLocaleString("en-MY");
-  $("pot").value = s.pot / 100; $("pot-out").textContent = s.pot ? rm(s.pot) : "No sponsor"; $("hot-from").textContent = play.hotFrom.toFixed(1) + " °C";
+  $("pot").value = s.pot / 100; $("pot-out").textContent = s.pot ? rm(s.pot) : "No sponsor"; $("hot-from").textContent = play.hotFrom.toFixed(1) + " °C"; ["limit", "donors", "pot"].forEach(slide);
 }
 
 function showAnimals() {
@@ -165,34 +178,70 @@ function showAnimals() {
   }));
 }
 
+/* ---------- the 3D pictures: each one loads when you get near it ---------- */
+const nearby = (e, make) => new IntersectionObserver((es, o) => { if (es.some(x => x.isIntersecting)) { o.disconnect(); make().catch(err => { console.error(err); e.closest(".view")?.setAttribute("hidden", ""); if (e.id === "field") document.querySelector("#history details").open = true; }); } }, { rootMargin: "700px" }).observe(e);
+const again = () => { const was = before; show(); before = was < 0 ? at : before; };
+async function loadPictures() {
+  await document.fonts.load("74px Rakkas").catch(() => {});
+  try {
+    const { makeStage } = await import("./look/stage.js");
+    look.stage = await makeStage($("scene"), "./", { onPick: i => meet(i), onPlace: list => [...$("bowls").children].forEach((li, i) => { const p = list[i]; move(li, p.x, p.y + 6); li.style.visibility = met >= 0 && met !== i ? "hidden" : ""; }) });
+    await look.stage.setCity(slug(s.city)); before = -1; show(); look.stage.settle(); $("stage").classList.add("ready");
+    addEventListener("pointermove", e => { if (still.matches || e.pointerType === "touch") return; $("receipt").style.setProperty("--ry", (-9 + (e.clientX / innerWidth - .5) * 16).toFixed(1) + "deg"); $("receipt").style.setProperty("--rx", (1 - (e.clientY / innerHeight - .5) * 8).toFixed(1) + "deg"); }, { passive: true });
+  } catch (e) { console.error(e); }                                       // no WebGL: the picture behind stays, and every number still works
+  nearby($("gauges"), async () => {
+    const { makeGauges } = await import("./look/gauges.js"), tip = $("tip");
+    look.gauges = await makeGauges($("gauges"), "./", { onDay: d => { goTo(d); $("day").focus({ preventScroll: true }); }, onHover: (i, w, p) => { tip.hidden = i < 0; if (i < 0) return; tip.replaceChildren(el("b", { textContent: say(dateOf(s.month, i + 1), { weekday: "short", day: "numeric", month: "short" }) }), w ? `${w.rain.toFixed(1)} mm, ${w.tmax.toFixed(1)} °C` : "Not here yet"); const W = $("gauges").clientWidth; move(tip, Math.max(0, Math.min(W - tip.offsetWidth, p[0] - tip.offsetWidth / 2)), -tip.offsetHeight + 4); },
+      onPlace: list => [...$("ticks").children].forEach(t => { const p = list[t.dataset.day - 1]; if (p) t.style.left = p[0] + "px"; }) }); showStrip(); look.gauges.day(at);
+  });
+  nearby($("river"), async () => {
+    const { makeRiver } = await import("./look/river.js"), box = $("river-labels"), posts = [0, 5, 10, 15, 20, 25, 31].map(d => el("div", { className: "post", textContent: d })), lo = el("div", { className: "sign" }), hi = el("div", { className: "sign" }), boat = el("div", { className: "boat" }); box.append(...posts, lo, hi, boat);
+    look.river = await makeRiver($("river"), "./", { onPlace: p => { const f = play.forecast, n = play.frames[Math.min(at, play.frames.length - 1)].count, put = (e, q, text, dy = 0) => { if (text !== undefined && e.textContent !== text) e.textContent = text; e._w ||= 0; if (e._t !== text) { e._t = text; e._w = e.offsetWidth; e._h = e.offsetHeight; } move(e, Math.max(4, Math.min(box.clientWidth - e._w - 4, q[0] - e._w / 2)), q[1] - e._h + dy); };
+      p.ticks.forEach((t, i) => put(posts[i], [t[1], t[2]], String(t[0]), 22)); put(lo, p.lo, `At least ${f.p10}`); put(hi, p.hi, `At most ${f.p90}`); put(boat, p.boat, `${n} so far`); } }); again();
+  });
+  nearby($("jars"), async () => {
+    const { makeJars } = await import("./look/jars.js"), box = $("jar-labels");
+    look.jars = await makeJars($("jars"), "./", { onPlace: p => { [...box.children].slice(0, 4).forEach((d, i) => { const half = d.offsetWidth / 2 + 4; d.style.transform = `translate(${Math.max(half, Math.min(box.clientWidth - half, p.jars[i][0])).toFixed(1)}px,${p.jars[i][1].toFixed(1)}px) translateX(-50%)`; }); const r = box.lastChild; r._w ||= r.offsetWidth; const w = r.offsetWidth; move(r, Math.min(box.clientWidth - w - 4, p.ring[0] + 4), p.ring[1] - 11); } }); again();
+  });
+  nearby($("field"), async () => {
+    const { makeField } = await import("./look/field.js"), box = $("field-labels"), tip = $("field-tip"), ms = [..."JFMAMJJASOND"].map(m => el("span", { textContent: m })), ys = ["2020", "2021", "2022", "2023", "2024", "2025", "2026"].map(y => el("span", { textContent: y })), string = el("span", { className: "string", textContent: "60%" }); box.append(...ms, ...ys, string);
+    look.field = await makeField($("field"), { onPick: m => { s.trigger = view; open(s.city, m.month); $("stage").scrollIntoView({ behavior: still.matches ? "auto" : "smooth" }); },
+      onHover: (m, p) => { tip.hidden = !m; if (!m) return; tip.replaceChildren(el("b", { textContent: monthName(m.month) }), `${pct(m.share)} collected${m.complete ? "" : " so far"}, ${m.count} weather days`); move(tip, Math.max(4, Math.min(box.clientWidth - tip.offsetWidth - 4, p[0] - tip.offsetWidth / 2)), Math.max(0, p[1] - tip.offsetHeight - 4)); },
+      onPlace: p => { p.months.forEach((q, i) => { ms[i].style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`; }); p.years.forEach((q, i) => { ys[i].style.transform = `translate(${Math.max(40, q[0])}px,${q[1]}px) translate(-100%,-50%)`; }); string.style.transform = `translate(${Math.min(box.clientWidth - 40, p.string[0] + 4)}px,${p.string[1]}px) translateY(-50%)`; } });
+    const want = view; if (want === "both" && !still.matches) { view = "rain"; showHistory(); new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); setTimeout(() => { if (view === "rain" && !touched) { view = "both"; showHistory(); } }, 1900); } }, { threshold: .5 }).observe($("field")); } else showHistory();
+  });
+}
+
 /* ---------- start ---------- */
+let touched = false; const goTo = day => { at = Math.max(0, Math.min(lastStep(), day)); show(); setPlaying(false); };
 function wire() {
   $("city").onchange = e => open(e.target.value, s.month);
   $("month").onchange = e => open(s.city, e.target.value);
-  for (const t of ["both", "rain"]) $("trigger-" + t).onchange = () => { s.trigger = t; rebuild(); };
+  for (const t of ["both", "rain"]) { $("trigger-" + t).onchange = () => { s.trigger = t; rebuild(); }; $("view-" + t).onchange = () => { view = t; touched = true; showHistory(); }; }
   $("limit").oninput = e => { s.limit = e.target.value * 100; rebuild(); };
   $("donors").oninput = e => { s.donors = +e.target.value; rebuild(); };
   $("pot").oninput = e => { s.pot = e.target.value * 100; rebuild(); };
   $("play").onclick = () => setPlaying(!timer);
-  const goTo = day => { at = Math.max(0, Math.min(lastStep(), day)); show(); setPlaying(false); };
   $("day").oninput = e => goTo(+e.target.value);                              // arrow keys
-  const strip = $("cells").parentElement, pick = e => { const r = $("cells").getBoundingClientRect(); goTo(Math.ceil((e.clientX - r.left) / r.width * $("cells").children.length)); };
-  strip.onpointerdown = e => { strip.setPointerCapture(e.pointerId); pick(e); $("day").focus({ preventScroll: true }); };
-  strip.onmousedown = e => e.preventDefault();                                // keep the focus, so arrow keys work after a click
-  strip.onpointermove = e => { if (strip.hasPointerCapture(e.pointerId)) pick(e); };
-  $("reset").onclick = () => { setPlaying(false); s = structuredClone(START); at = 12; writeLink(); showAnimals(); rebuild(); setPlaying(false); };
-  addEventListener("hashchange", () => { if (readLink()) { at = 0; rebuild(); setPlaying(true); } });
+  $("meet-close").onclick = () => { const i = met; meet(-1); $("bowls").children[i]?.firstChild.focus({ preventScroll: true }); };
+  addEventListener("keydown", e => { if (e.key === "Escape" && met >= 0) $("meet-close").click(); });
+  $("invite").hidden = window.self !== window.top; $("invite").onclick = invite;   // inside a preview frame the address isn't the real one
+  $("reset").onclick = () => { setPlaying(false); s = structuredClone(START); at = 12; writeLink(); look.stage?.setCity(slug(s.city)); meet(-1); showAnimals(); rebuild(); setPlaying(false); };
+  addEventListener("hashchange", () => { if (readLink()) { at = 0; look.stage?.setCity(slug(s.city)); rebuild(); setPlaying(true); } });
 }
 
 async function start() {
   const get = async name => { const r = await fetch(`data/${name}.json`); if (!r.ok) throw new Error(`${name}.json: ${r.status}`); return r.json(); };
   const [prices, days] = await Promise.all([get("prices"), get("days")]);
   data = { prices: prices.prices, days: days.days };
-  recall(); readLink();
+  recall(); readLink(); view = s.trigger;
   $("city").append(...Object.keys(data.prices).map(c => new Option(c, c)));
   $("month").append(...Object.keys(data.prices[s.city]).reverse().map(m => new Option(monthName(m), m)));
   $("data-to").textContent = `Data to ${say(new Date(days.data_to + "T00:00:00Z"), { day: "numeric", month: "long", year: "numeric" })}.`;
-  drawStreet($("street")); drawBowls($("bowls"), s.animals); rainfall = makeRain($("rain")); showAnimals(); wire();
-  at = 12; rebuild();
+  $("bowls").append(...s.animals.map((a, i) => el("li", {}, el("button", { type: "button", onclick: () => meet(i) }, el("b", { textContent: a.name }), el("span")))));
+  $("jar-labels").append(...Array.from({ length: 4 }, () => el("div", {}, el("b"), el("span"))), el("div", { className: "promise" }));
+  showAnimals(); wire(); at = 12; rebuild();
+  await loadPictures();
+  if (!still.matches && !touched && at === 12 && scrollY < 200) setTimeout(() => { if (at === 12 && !timer && met < 0) { at = 0; before = -1; show(); setPlaying(true); } }, 1600);   // the month plays itself once
 }
 start().catch(e => { console.error(e); $("verdict").textContent = "The weather files didn't load"; $("effect").textContent = "Reload the page. If you opened it from a folder, start a local server first: python3 -m http.server"; });
