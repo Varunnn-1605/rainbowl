@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>RainBowl replay</title>
+<meta name="description" content="An interactive replay of a weather-triggered charity pledge. Pick a Malaysian city and a past month, press play, and watch rainy and hot days add to a donor's bill and fill six animals' food bowls on a street of shophouses. Includes a storm sponsor, a forecast range, a month-end settlement, a ledger and a history chart. A fundraising simulator with real weather and pretend money.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 14h26l-3 12H6z' fill='%23d7263d'/%3E%3Cpath d='M10 3l-2 6M17 3l-2 6M24 3l-2 6' stroke='%2326748a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+
+<section id="stage" data-sky="calm" aria-label="Replay">
+  <div id="sun"></div>
+  <svg class="cloud a" viewBox="0 0 300 110" aria-hidden="true"><path d="M30 100a32 32 0 0 1 6-63 52 52 0 0 1 96-14 40 40 0 0 1 66 16 34 34 0 0 1 60 14 24 24 0 0 1 8 47Z"/></svg>
+  <svg class="cloud b" viewBox="0 0 300 110" aria-hidden="true"><path d="M30 100a32 32 0 0 1 6-63 52 52 0 0 1 96-14 40 40 0 0 1 66 16 34 34 0 0 1 60 14 24 24 0 0 1 8 47Z"/></svg>
+  <svg id="street" viewBox="0 0 1200 460" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+  <canvas id="rain" aria-hidden="true"></canvas>
+
+  <div class="top">
+    <div class="name">
+      <h1>RainBowl</h1>
+      <p>Real weather, pretend money. When it pours or scorches, pledges fill the bowls.</p>
+    </div>
+    <div class="pick">
+      <label for="city">City<select id="city"></select></label>
+      <label for="month">Month<select id="month"></select></label>
+    </div>
+  </div>
+
+  <div class="now" aria-live="polite">
+    <div>
+      <p id="date"></p>
+      <h2 id="verdict">Loading the weather</h2>
+      <p id="effect"></p>
+    </div>
+    <div class="bill">
+      <p><span id="billed"></span> <span id="limit-of"></span></p>
+      <div class="meter"><i id="bill-bar"></i></div>
+      <p id="bill-note"></p>
+    </div>
+  </div>
+
+  <ol id="bowls" aria-label="Animals and how full their bowls are"></ol>
+</section>
+
+<section id="player" aria-label="Player">
+  <button id="play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M7 4v16l13-8z"/></svg><span id="play-word">Play</span></button>
+  <div class="strip">
+    <div id="cells" aria-hidden="true"></div>
+    <input id="day" type="range" min="0" max="31" value="0" aria-label="Day of the month">
+  </div>
+  <label class="speed" for="speed">Speed<select id="speed"><option value="1100">Slow</option><option value="650" selected>Normal</option><option value="280">Fast</option></select></label>
+</section>
+
+<section id="settings">
+  <h2>Change the pledge</h2>
+  <div class="grid">
+    <fieldset>
+      <legend>What counts as a weather day</legend>
+      <label class="choice"><input type="radio" name="trigger" id="trigger-both" value="both" checked><span>Rain or shine</span></label>
+      <label class="choice"><input type="radio" name="trigger" id="trigger-rain" value="rain"><span>Rain only</span></label>
+    </fieldset>
+    <label for="limit">Each donor's monthly limit<output id="limit-out" for="limit"></output><input id="limit" type="range" min="5" max="200" step="5"></label>
+    <label for="donors">Donors in this city<output id="donors-out" for="donors"></output><input id="donors" type="range" min="10" max="1000" step="10"></label>
+    <label for="pot">Storm sponsor's pot<output id="pot-out" for="pot"></output><input id="pot" type="range" min="0" max="5000" step="100"></label>
+  </div>
+  <details id="more">
+    <summary>Change the animals and their costs</summary>
+    <p>These animals and costs are examples. Real figures should come from shelters.</p>
+    <table id="animals"><thead><tr><th>Animal</th><th>Needs</th><th>Costs (RM)</th><th>Already has (RM)</th></tr></thead><tbody></tbody></table>
+  </details>
+  <button id="reset" type="button">Reset everything</button>
+</section>
+
+<section id="forecast">
+  <h2 id="forecast-title"></h2>
+  <div class="scale" aria-hidden="true">
+    <div id="range"></div><div id="middle"></div><div id="count"></div>
+    <span id="range-low"></span><span id="range-high"></span>
+  </div>
+  <p id="forecast-text"></p>
+</section>
+
+<section id="money">
+  <h2 id="money-title"></h2>
+  <div id="flows"></div>
+  <p id="money-text"></p>
+</section>
+
+<section id="history">
+  <h2 id="history-title"></h2>
+  <p>Each bar is one month's share of the limit collected. Pick a bar to replay that month.</p>
+  <div id="charts"></div>
+</section>
+
+<section id="ledger">
+  <h2>Every charge, newest first</h2>
+  <div class="scroll"><table><thead><tr><th>Day</th><th>Weather</th><th>Each donor</th><th>All donors</th><th>Sponsor</th></tr></thead><tbody id="entries"></tbody></table></div>
+</section>
+
+<section id="rules">
+  <h2>The rules behind it</h2>
+  <dl>
+    <div><dt>Rain day</dt><dd>10 mm or more in the city. At 20 mm it becomes a storm day, and the sponsor doubles the pledges.</dd></div>
+    <div><dt>Hot day</dt><dd>A drier day that is hotter than 70% of days in the last 36 months. In this month that means <b id="hot-from"></b> or more.</dd></div>
+    <div><dt>Price</dt><dd>Set before the month starts, using only earlier weather. The aim is to collect about 90% of the limit on average.</dd></div>
+    <div><dt>Payout</dt><dd>Rescuers are promised 95% of forecast income. A reserve takes the extra in good months and pays the gap in bad ones.</dd></div>
+    <div><dt>Bowls</dt><dd>Money always goes to the emptiest bowl first, and never past what that animal costs.</dd></div>
+  </dl>
+  <p class="credit">Weather: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), from the ECMWF IFS model, not rain gauges. The forecast also uses NOAA's El Niño index. Donors, sponsors, animals and money are simulated. <span id="data-to"></span></p>
+</section>
+
+</main>
+<noscript><p style="padding:16px">The replay needs JavaScript.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
