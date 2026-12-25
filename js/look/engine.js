@@ -22,13 +22,18 @@ export function makeView(canvas, { fov = 30, maxRatio = 2, exposure = .8, shadow
   new ResizeObserver(size).observe(canvas);
   const move = e => { const r = canvas.getBoundingClientRect(); v.pointer.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); v.inside = Math.abs(v.pointer.x) <= 1 && Math.abs(v.pointer.y) <= 1; if (v.inside) v.since = 0; v.dirty = true; };
   addEventListener("pointermove", move, { passive: true }); addEventListener("pointerdown", move, { passive: true });
-  let seen = false, last = 0, id = 0, n = 0, sum = 0;
+  let seen = false, last = 0, id = 0, good = 0, tried = false; const gaps = [], full = v.ratio;
+  // Judge speed by the typical frame, not the average, so a hiccup while something loads doesn't count.
+  // Slow: draw fewer pixels, then ask for less detail. Smooth again for a while: go back to sharp, once.
+  const judge = () => { const ms = gaps.sort((a, b) => a - b)[gaps.length >> 1]; gaps.length = 0; if (v.time < 2.5) return;
+    if (ms > 27) { good = 0; if (v.ratio > .85) { v.ratio = Math.max(.8, v.ratio * .8); size(); } else v.onSlow?.(++v.slow); }
+    else if (ms < 19 && v.ratio < full && !tried && ++good > 4) { tried = true; v.ratio = full; size(); } };
   const loop = now => {
     id = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000 || .016); const gap = now - last; last = now; v.time += dt; v.since += dt;
     v.frame?.(dt, v.time, v); renderer.render(scene, camera);
-    if (gap < 250) { sum += gap; if (++n === 45) { const ms = sum / n; n = sum = 0; if (ms > 27) { if (v.ratio > .85) { v.ratio = Math.max(.8, v.ratio * .8); size(); } else v.onSlow?.(++v.slow); } } }
+    if (gap < 250 && gaps.push(gap) === 45) judge();
   };
-  const run = on => { if (on === !!id) return; if (on) { last = performance.now(); n = sum = 0; id = requestAnimationFrame(loop); } else { cancelAnimationFrame(id); id = 0; } };
+  const run = on => { if (on === !!id) return; if (on) { last = performance.now(); gaps.length = 0; id = requestAnimationFrame(loop); } else { cancelAnimationFrame(id); id = 0; } };
   new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; run(seen && !document.hidden); }, { rootMargin: "80px" }).observe(canvas);
   document.addEventListener("visibilitychange", () => run(seen && !document.hidden));
   v.size = size; v.stop = () => run(false); v.once = (dt = .016) => { v.time += dt; v.frame?.(dt, v.time, v); renderer.render(scene, camera); };
