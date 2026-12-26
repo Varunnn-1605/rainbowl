@@ -8,14 +8,17 @@ import { WEATHER } from "./stage.js";
 const W = .64, H = .92, PW = 760, PH = 1092, TOP = 112, ROW = 55; export const ROWS = 16;     // a page, on the counter and in pixels
 const INK = "#22408f", RED = "#c2313b", rnd = i => { const x = Math.sin(i * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
 
-export async function makeLedger(canvas, base, { place }) {
+export async function makeLedger(canvas, base, { place, city }) {
   const phone = Math.min(innerWidth, innerHeight) < 520 || /Android|iPhone|iPad/i.test(navigator.userAgent), SHELLS = phone ? 11 : 17; setShells(SHELLS);
   const v = makeView(canvas, { fov: 27, maxRatio: phone ? 1.6 : 1.75, shadows: true, alpha: false }), { scene, camera } = v;
   const now = { haze: .5, cover: .4, glow: .2, wind: .3, pupil: .3 }; for (const k of ["sun", "sky", "top", "low", "air", "key", "fill"]) now[k] = WEATHER.calm[k].clone();
   let want = WEATHER.calm, rainNow = 0, rainWant = 0, flash = 0;
 
   /* ---------- outside: the city's landscape, out of focus ---------- */
-  const [near, nearSky, nearA] = await Promise.all(["mid-sun", "mid-sky", "mid-a"].map(n => texture(`${base}img/${n}.webp`)));
+  // ask for everything at once, so nothing waits in line
+  const lands = Promise.all(["mid-sun", "mid-sky", "mid-a"].map(n => texture(`${base}img/${n}.webp`))), woods = Promise.all([texture(base + "img/deck.webp", { srgb: true, repeat: [4.6, 1.5] }), texture(base + "img/deck-h.webp", { repeat: [4.6, 1.5] })]), herds = fetch(base + "animals/herd.json").then(r => r.json()), meshes = { kaya: loadMesh(base, "kaya"), kopi: loadMesh(base, "kopi") }, cities = {}, cityOf = slug => cities[slug] ??= Promise.all(["sun", "sky", "a"].map(k => texture(`${base}img/${slug}-${k}.webp`)));
+  if (city) cityOf(city).catch(() => {});
+  const [near, nearSky, nearA] = await lands;
   const U = { tS: { value: null }, tK: { value: null }, tA: { value: null }, nS: { value: near }, nK: { value: nearSky }, nA: { value: nearA }, uSun: { value: now.sun }, uSky: { value: now.sky }, uTop: { value: now.top }, uLow: { value: now.low }, uAir: { value: now.air }, uHaze: { value: .5 }, uCover: { value: .4 }, uGlow: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uRain: { value: 0 }, uIn: { value: 0 } };
   const out = new THREE.Mesh(new THREE.PlaneGeometry(22.4, 6.45), new THREE.ShaderMaterial({ uniforms: U, depthWrite: false, vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: `
     precision highp float; varying vec2 vUv; uniform sampler2D tS,tK,tA,nS,nK,nA; uniform vec3 uSun,uSky,uTop,uLow,uAir; uniform float uHaze,uCover,uGlow,uFlash,uTime,uRain,uIn; const float uLod=2.6; ${NOISE}
@@ -24,10 +27,10 @@ export async function makeLedger(canvas, base, { place }) {
     void main(){ vec2 q=vUv; float y=smoothstep(.42,.80,q.y); vec3 c=mix(uLow,uTop,pow(y,.8)); float m=fbm(vec2(q.x*7.+uTime*.02,q.y*11.)); c=mix(c,mix(uLow*1.2+uSun*.25,uTop*.8+uLow*.2,.5),smoothstep(.75-uCover*.45,1.05-uCover*.45,m+.12)*.9);
       float d=length((q-vec2(.66,.62))*vec2(1.6,1.)); c+=uSun*uGlow*(exp(-d*9.)*.8+exp(-d*3.)*.3); c+=uFlash*vec3(.75,.85,1.)*(.4+m*.6);
       vec2 p=vec2(q.x*1.6-.3,q.y); p.x=1.-abs(1.-abs(p.x)); p.x+=uRain*sin(q.y*60.+uTime*5.)*.0009; vec4 f=soft(tS,tK,tA,p,uHaze*.30+.06,.0029); c=mix(c,f.rgb,f.a*uIn); vec4 n=soft(nS,nK,nA,p,uHaze*.10,.0022); c=mix(c,n.rgb,n.a); gl_FragColor=vec4(c,1.); ${OUT} }` })); out.position.set(.5, -1.5, -7.4); out.renderOrder = -10; scene.add(out);
-  let cityNow = ""; async function setCity(slug) { if (slug === cityNow) return; cityNow = slug; const t = await Promise.all(["sun", "sky", "a"].map(k => texture(`${base}img/${slug}-${k}.webp`))); if (cityNow !== slug) return; [U.tS.value, U.tK.value, U.tA.value] = t; if (cityNow !== slug) return; U.uIn.value = 0; }
+  let cityNow = ""; async function setCity(slug) { if (slug === cityNow) return; cityNow = slug; const t = await cityOf(slug); if (cityNow !== slug) return; [U.tS.value, U.tK.value, U.tA.value] = t; if (cityNow !== slug) return; U.uIn.value = 0; }
 
   /* ---------- the counter ---------- */
-  const [wood, woodH] = await Promise.all([texture(base + "img/deck.webp", { srgb: true, repeat: [4.6, 1.5] }), texture(base + "img/deck-h.webp", { repeat: [4.6, 1.5] })]);
+  const [wood, woodH] = await woods;
   const top = new THREE.MeshStandardMaterial({ map: wood, bumpMap: woodH, bumpScale: 1.6, roughness: .62, envMapIntensity: .5, color: 0xe8d3bd }), dark = new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: .75 });
   const slab = new THREE.Mesh(new THREE.PlaneGeometry(11, 3.4), top); slab.rotation.x = -Math.PI / 2; slab.position.set(0, 0, .55); slab.receiveShadow = true; const edge = new THREE.Mesh(new THREE.BoxGeometry(11, .09, .05), dark); edge.position.set(0, -.045, -1.15); scene.add(slab, edge);
   for (const x of [-3.3, 3.3]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.17, 5, .17), dark); p.position.set(x, 1.6, -1.42); scene.add(p); }
@@ -84,8 +87,8 @@ export async function makeLedger(canvas, base, { place }) {
   piles.forEach(pile);
 
   /* ---------- two readers ---------- */
-  const herd = await (await fetch(base + "animals/herd.json")).json(), blobT = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, "rgba(10,6,3,.8)"); g.addColorStop(.55, "rgba(10,6,3,.38)"); g.addColorStop(1, "rgba(10,6,3,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const pals = await Promise.all([["kaya", .46, -.62, .80, -.16], ["kopi", -.46, -.70, .76, .18]].map(async ([n, x, z, k, turnY], i) => { const a = makeAnimal(herd[n], await loadMesh(base, n)); a.setShells(SHELLS); a.cat = herd[n].kind === "cat"; a.root.position.set(x, 0, z); a.root.scale.setScalar(k); a.root.rotation.y = turnY; a.k = k; a.joy = 0; a.look = i; a.lt = new THREE.Vector3(0, .4, 2); const b = new THREE.Mesh(new THREE.PlaneGeometry(1, .95), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false })); b.rotation.x = -Math.PI / 2; b.position.set(0, .004, -.03); a.root.add(b); scene.add(a.root); return a; }));
+  const herd = await herds, blobT = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, "rgba(10,6,3,.8)"); g.addColorStop(.55, "rgba(10,6,3,.38)"); g.addColorStop(1, "rgba(10,6,3,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const pals = await Promise.all([["kaya", .46, -.62, .80, -.16], ["kopi", -.46, -.70, .76, .18]].map(async ([n, x, z, k, turnY], i) => { const a = makeAnimal(herd[n], await meshes[n]); a.setShells(SHELLS); a.cat = herd[n].kind === "cat"; a.root.position.set(x, 0, z); a.root.scale.setScalar(k); a.root.rotation.y = turnY; a.k = k; a.joy = 0; a.look = i; a.lt = new THREE.Vector3(0, .4, 2); const b = new THREE.Mesh(new THREE.PlaneGeometry(1, .95), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false })); b.rotation.x = -Math.PI / 2; b.position.set(0, .004, -.03); a.root.add(b); scene.add(a.root); return a; }));
 
   /* ---------- rain beyond the counter ---------- */
   const quad = n => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const s = new Float32Array(n * 4); for (let i = 0; i < s.length; i++) s[i] = Math.random(); g.setAttribute("aS", new THREE.InstancedBufferAttribute(s, 4)); g.instanceCount = n; return g; }, DROPS = phone ? 420 : 900;

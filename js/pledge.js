@@ -113,6 +113,7 @@ function showDay() {
   if (bent?.ref && at === bent.day) rows.sort((a, b) => (b.className === "bent") - (a.className === "bent")); $("slip-lines").replaceChildren(...rows.length ? rows : [el("tr", {}, el("td", { colSpan: 4, textContent: "A quiet day in every city. The seal still covers the weather and the day before." }))]);
 }
 async function check() {
+  if (!rec) return;
   const days = bent?.days ?? rec.days, seals = await workOut(days, rec.previous), i = days.findIndex((d, k) => rec.days[k].seal !== seals[k]); look.line?.check(); if (!still.matches) await wait(Math.min(1900, days.length * 60));
   let text = i < 0 ? `${days.length === 1 ? "The one day here fits" : `All ${days.length} days fit`}. Your browser worked every seal out again from ${days.reduce((t, d) => t + d.lines.length, 0).toLocaleString("en-MY")} lines.` : `The record breaks on ${short(days[i].date)}. No seal from that day on can be right.`;
   if (i < 0 && svc.live) text += await outside(days); $("found").textContent = text;
@@ -120,6 +121,7 @@ async function check() {
 /** The nightly job keeps its own copy of the seals on GitHub. */
 async function outside(days) { try { const r = await fetch("data/record.csv", { cache: "no-store" }); if (!r.ok) return ""; const copy = new Map((await r.text()).trim().split("\n").slice(1).map(l => l.split(",")).map(l => [l[0], l[2]])), both = days.filter(d => copy.has(d.date)); if (!both.length) return ""; const odd = both.find(d => copy.get(d.date) !== d.seal); return odd ? ` But ${short(odd.date)} differs from the copy kept on GitHub.` : both.length === days.length ? " They also match the copy kept on GitHub." : ` The copy kept on GitHub has ${both.length} of them so far, and ${both.length === 1 ? "it matches" : "they match"}.`; } catch { return ""; } }
 async function bend() {
+  if (!rec) return;
   if (bent) { bent = null; hang({ end: false }); look.line?.snap(-1); showDay(); $("bend").textContent = "Change one number"; $("found").textContent = "Put back. Every seal fits again."; return; }
   let i = rec.days.findIndex((d, k) => k >= Math.floor(rec.days.length / 4) && d.lines.some(l => l.kind === "bill")); if (i < 0) i = rec.days.findIndex(d => d.lines.length); if (i < 0) { $("found").textContent = "There is no line to change yet."; return; }
   const days = structuredClone(rec.days), l = days[i].lines.find(l => l.ref.includes(`:${who?.id}:`)) ?? days[i].lines.find(l => l.kind === "bill") ?? days[i].lines[0], was = l.sen; l.sen += 1; bent = { days, seals: await workOut(days, rec.previous), day: i, ref: l.ref }; at = i;
@@ -137,11 +139,13 @@ async function change(body, done, path = "") { try { await svc.ask(path ? "POST"
 
 /* ---------- pictures: each loads when it is near ---------- */
 const nearby = (e, load) => new IntersectionObserver((es, o) => { if (es.some(x => x.isIntersecting)) { o.disconnect(); load().catch(err => { console.error(err); e.closest(".view")?.setAttribute("hidden", ""); }); } }, { rootMargin: "700px" }).observe(e);
-async function pictures() {
+async function counter() {
   try {
-    const { makeLedger } = await import("./look/ledger.js"); look.ledger = await makeLedger($("ledger"), "./", { place: (w, h) => { if (innerWidth <= 820) return { x: 0, y: 0, w, h }; const r = $("panel").getBoundingClientRect(), x = r.right; return { x: x - 10, y: 0, w: w - x + 10, h }; } });
+    const { makeLedger } = await import("./look/ledger.js"); look.ledger = await makeLedger($("ledger"), "./", { city: slug(me ? me.pledge.city : $("city").value), place: (w, h) => { if (innerWidth <= 820) return { x: 0, y: 0, w, h }; const r = $("panel").getBoundingClientRect(), x = r.right; return { x: x - 10, y: 0, w: w - x + 10, h }; } });
     await look.ledger.setCity(slug(me ? me.pledge.city : $("city").value)); me ? showBook(false) : quote(); look.ledger.settle(); $("ledger").classList.add("ready");
   } catch (e) { console.error(e); }                 // no 3D: the panel says everything in words
+}
+function lower() {
   nearby($("jars"), async () => { const { makeJars } = await import("./look/jars.js"), box = $("jar-labels"); look.jars = await makeJars($("jars"), "./", { onPlace: p => [...box.children].forEach((d, i) => { const half = d.offsetWidth / 2 + 4; d.style.transform = `translate(${Math.max(half, Math.min(box.clientWidth - half, p.jars[i][0])).toFixed(1)}px,${p.jars[i][1].toFixed(1)}px) translateX(-50%)`; }) }); $("jar-labels").classList.add("placed"); showMoney(false); });
   nearby($("line"), async () => { const { makeLine } = await import("./look/line.js"); look.line = await makeLine($("line"), "./", { onPick: i => { at = i; showDay(); } }); hang({ jump: true }); look.line.pick(at); });
 }
@@ -156,9 +160,11 @@ async function start() {
   // a private link opens that pledge, then leaves the address bar so it isn't shared by accident
   const m = location.hash.match(/^#pledge-([a-z0-9]{6})-([a-z0-9]{26})$/); if (m) { history.replaceState(null, "", location.pathname); store.set({ mine: { id: m[1], key: m[2] } }); }
   svc = shared; if (shared) { pub = await shared.ask("GET", "book"); const mine = store.get().mine; if (mine) try { who = mine; await refresh(); swap(true); } catch { who = null; } }
-  else { svc = await practice(data, $("month").value); pub = await svc.ask("GET", "book"); }
-  if (!me) { quote(); showMoney(false); await showRecord(false); }
-  wire(); await pictures();
+  if (!me) quote(); wire(); const book3d = counter();
+  if (!shared) {               // the book comes first; the practice database loads behind it, or as soon as someone makes a pledge
+    await Promise.race([book3d, wait(6000)]); const p = await practice(data, $("month").value), totals = await p.ask("GET", "book"); while (busy) await wait(100); if (!who) { svc = p; pub = totals; }
+  }
+  if (!me) { showMoney(false); await showRecord(false); } lower();
 }
 
 function wire() {
