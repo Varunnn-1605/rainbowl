@@ -76,6 +76,14 @@ class Store:
         w = s.weather.sort_values(["city", "date"]); write(s.state / "weather.csv", w.assign(date=w.date.dt.strftime("%Y-%m-%d")).to_csv(index=False, lineterminator="\n"))
         with open(str(s.log_path) + ".tmp", "w", newline="") as f: out = csv.DictWriter(f, FIELDS, lineterminator="\n"); out.writeheader(); out.writerows(s.log)
         os.replace(str(s.log_path) + ".tmp", s.log_path)
+        write(s.site / "latest.json", json.dumps(s.latest(), separators=(",", ":")))
+
+    def latest(s, days=45):
+        """A small file for the pledge service: the last sealed days as text, and the prices for those months and the next."""
+        since = str(s.data_to - dt.timedelta(days - 1)); log = [[str(r[k]) for k in FIELDS] for r in s.log if r["date"] >= since]
+        months = sorted({r[0][:7] for r in log} | {f"{s.data_to + dt.timedelta(1):%Y-%m}"})
+        prices = {m: {c: {"hot_c": p[m]["hot_c"], **p[m]["both"]} for c, p in s.prices["prices"].items() if m in p} for m in months}
+        return {"credit": CREDIT, "data_to": str(s.data_to), "prices": {m: c for m, c in prices.items() if c}, "log": log}
 
 
 def run(store, feed, get_oni, now, say=print, max_days=60):

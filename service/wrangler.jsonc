@@ -1,0 +1,12 @@
+{
+  // Everything Cloudflare needs. The database is created on the first deploy.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rainbowl",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "rainbowl" }],
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "1605", "simple": { "limit": 20, "period": 60 } }],
+  "triggers": { "crons": ["23 * * * *"] },
+  "vars": { "WEATHER_LOG": "https://varunnn-1605.github.io/rainbowl/data/latest.json" },
+  "observability": { "enabled": true }
+}

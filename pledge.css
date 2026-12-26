@@ -1,0 +1,55 @@
+/* The pledge page. Colours, type and sliders come from style.css. */
+@font-face{font-family:Kalam;src:url(fonts/kalam.woff2) format("woff2");font-display:swap}
+[hidden]{display:none!important}
+#counter{overflow:clip;display:grid;grid-template-columns:minmax(0,1fr);background:#6d8f4f url(img/poster.webp) 50% 60%/cover}
+#counter>*{grid-area:1/1}
+#shop{position:sticky;top:0;height:min(100svh,940px);min-height:640px;overflow:hidden}
+#ledger{opacity:0;transition:opacity .9s}#ledger.ready{opacity:1}
+#panel{position:relative;z-index:1;align-self:start;width:min(432px,38vw);min-width:380px;margin:22px 0 22px clamp(14px,2.4vw,40px);padding:20px 26px 24px;background:#fbfaf4;color:var(--ink);box-shadow:0 26px 60px -18px rgba(16,24,20,.6);min-height:calc(min(100svh,940px) - 44px)}
+.home{font:400 24px/1 var(--sign);margin-bottom:18px}.home a{text-decoration:none;display:inline-block;padding:6px 0}
+#panel h1{font-size:clamp(38px,3.5vw,50px);line-height:.95;margin-bottom:12px;outline:0}
+#panel h2{font-size:26px;line-height:1.05;margin:20px 0 6px}
+#panel label{font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0 14px}.two label{display:grid;font-size:15px}
+#panel select,#slip select{appearance:none;width:100%;min-height:46px;border:0;border-bottom:2px solid var(--ink);border-radius:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23c7303c' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") right 2px center/13px no-repeat;padding:4px 22px 4px 0;font-size:18px;font-weight:600;cursor:pointer}
+.limit{display:grid;grid-template-columns:1fr auto;align-items:baseline;font-size:15px}.limit output{font:400 32px/1 var(--sign);font-variant-numeric:tabular-nums}.limit input{grid-column:1/-1}
+#quote{min-height:3em;margin-bottom:12px}
+#panel legend{font-size:15px;font-weight:600}#panel .pair,.pair.light{background:#dfe8dc}#panel .pair input:checked+span{background:var(--slate);color:#fff}
+.main{background:var(--hibiscus);color:#fff}
+button.main,.buttons button{min-height:50px;padding:0 22px;border:0;border-radius:999px;font-weight:700;cursor:pointer}
+#panel form .main{width:100%;margin:18px 0 12px;font-size:18px}
+.main:hover{background:#d63a46}.main:active{transform:translateY(2px)}
+.buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}.buttons button:not(.main,.text){background:#dfe8dc;color:var(--ink)}.buttons button:not(.main,.text):hover{background:#cfdccb}
+button:disabled{opacity:.45;cursor:default}
+.text{background:none;border:0;padding:0!important;min-height:44px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.small{font-size:14.5px;line-height:1.4;color:var(--soft)}
+#when{font-weight:600}#mine h1{min-height:.95em}#news{min-height:3em}
+.bill{display:flex;align-items:baseline;gap:10px;margin-top:12px;font-variant-numeric:tabular-nums}.bill b{font:400 58px/1 var(--sign)}
+#panel .meter{height:14px;border-radius:7px}
+#note{color:var(--soft)}
+#fed{list-style:none;margin:12px 0 0;padding:0}#fed li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin-top:9px;font-variant-numeric:tabular-nums}#fed li span:last-child{font-weight:700}#fed .meter{grid-column:1/-1;height:10px;margin:0}#fed .had{background:#8da66a}
+#link-row{margin-top:18px}#change{margin-top:14px;border-top:1px solid #d8dfd2}#change summary{padding:14px 0}#changed{margin-top:10px;font-weight:600}
+#kitty{padding-top:70px}#jar-labels{visibility:hidden}#jar-labels.placed{visibility:visible}#kitty .view{height:clamp(340px,36vw,500px)}
+#record{padding:70px 0 40px;background:linear-gradient(#bcd9e6,#e2ecdc 560px,var(--limewash))}
+#record .view{height:clamp(300px,30vw,430px);margin-top:4px}
+#record .main{background:var(--slate)}#record .main:hover{background:#2e6a82}#record .buttons button:not(.main){background:rgba(251,250,244,.85)}
+#found{min-height:3em;font-weight:600}
+#slip{max-width:1180px;margin:8px auto 0;padding:0 clamp(18px,3.4vw,52px)}
+.pick{display:flex;align-items:center;gap:6px}.pick label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.pick select{width:auto!important;font:400 28px/1 var(--sign)!important;padding-right:30px!important}
+.pick button{width:48px;height:48px;border:0;border-radius:50%;background:rgba(251,250,244,.85);cursor:pointer;display:grid;place-items:center}.pick svg{width:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.cols{display:grid;grid-template-columns:220px minmax(0,1fr);gap:40px;margin-top:18px;align-items:start}
+figure{margin:0}#flower{width:220px;height:220px}figcaption{font-size:14px;line-height:1.4;overflow-wrap:anywhere;color:var(--soft)}
+#slip .scroll{max-height:340px;overflow:auto}#slip thead th{position:sticky;top:0;background:#e4ecde}#slip td:last-child,#slip th:last-child{text-align:right;padding-right:6px}#slip tr.bent td{background:#f3cfca}#slip tr.me td{font-weight:700}
+#private p{margin-top:0;margin-bottom:12px;max-width:34em}
+
+@media (max-width:820px){
+  #counter{background-position:50% 100%}
+  #counter>*{grid-area:auto}#counter{display:block;background:#fbfaf4}
+  #shop{position:relative;height:clamp(330px,50svh,460px);min-height:0}
+  #panel{width:auto;min-width:0;margin:0;padding:16px 18px 26px;box-shadow:none;min-height:0}
+  .home{position:absolute;top:0;transform:translateY(calc(-1 * clamp(330px,50svh,460px)));margin:10px 0 0;padding:2px 10px;background:rgba(251,250,244,.86)}
+  #panel h1{font-size:40px}.bill b{font-size:48px}
+  #kitty,#record{padding-top:46px}#kitty .view{height:270px}#record .view{height:300px}
+  .cols{grid-template-columns:minmax(0,1fr);gap:16px}figure{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:center}#flower{width:120px;height:120px}
+  #slip td,#slip th{font-size:14px;padding:8px 8px 8px 0;white-space:normal}#slip td:last-child{white-space:nowrap}
+}

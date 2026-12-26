@@ -23,6 +23,9 @@ jobs:
       - run: pip install -q -r job/requirements.txt
       - name: Add new days
         run: python job/nightly.py --site data --state job/state
+      - name: Wake the pledge service and copy its seals
+        if: always()
+        run: python job/record.py
       - name: Save and refresh the page
         if: always()
         env:

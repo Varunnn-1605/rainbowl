@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>RainBowl pledge</title>
+<meta name="claude:search" content="Make a weather pledge for rescue animals and watch it being written in a 3D shop notebook on a timber counter, with a cat and a dog looking on. Pick a Malaysian city, a monthly limit and a past month, then play the month day by day: rain and heat add to the bill, a rubber stamp marks the payment, and money goes to six animals. Below, coin jars show the shared money and a washing line of daily slips lets you check or tamper with the permanent record. A fundraising demo with real weather and pretend money.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 14h26l-3 12H6z' fill='%23c7303c'/%3E%3Cpath d='M10 3l-2 6M17 3l-2 6M24 3l-2 6' stroke='%2324566a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/rakkas.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pledge.css">
+</head>
+<body>
+<main>
+
+<section id="counter" aria-label="Your pledge">
+  <div id="shop"><canvas id="ledger" aria-hidden="true"></canvas></div>
+  <div id="panel">
+    <p class="home"><a href="index.html" id="home">RainBowl</a></p>
+
+    <form id="make">
+      <h1>Pledge on the weather</h1>
+      <p>Each rainy or hot day in your city adds a little to one monthly bill. It never goes past your limit.</p>
+      <div class="two">
+        <label for="city">City<select id="city"></select></label>
+        <label for="month" id="month-label">Month to live through<select id="month"></select></label>
+      </div>
+      <label for="limit" class="limit">Most you'd pay in a month<output id="limit-out" for="limit"></output><input id="limit" class="coin" type="range" min="10" max="200" step="5" value="20"></label>
+      <p id="quote"></p>
+      <fieldset><legend>Pretend payment at month end</legend>
+        <div class="pair"><label><input type="radio" name="method" id="method-works" value="works" checked><span>Goes through</span></label><label><input type="radio" name="method" id="method-fails" value="fails"><span>Fails</span></label></div>
+      </fieldset>
+      <button id="submit" class="main" type="submit">Make this pledge</button>
+      <p class="small">A demo: no real money moves, and nobody asks for your name, email or card.</p>
+    </form>
+
+    <div id="mine" hidden>
+      <div id="now-on" aria-live="polite"><p id="when"></p><h1 id="title" tabindex="-1"></h1><p id="news"></p></div>
+      <p class="bill"><b id="billed"></b><span id="of"></span></p>
+      <div class="meter"><i id="bar"></i></div>
+      <p id="note"></p>
+      <div id="run" class="buttons"><button id="go" class="main" type="button">Play the month</button><button id="next" type="button">Next day</button></div>
+      <div id="after" hidden>
+        <h2 id="after-title"></h2>
+        <p id="after-text"></p>
+        <ul id="fed"></ul>
+      </div>
+      <div class="buttons" id="fix-row" hidden><button id="fix" class="main" type="button">Change to a payment that works, and pay</button></div>
+      <p id="link-row" hidden>Your private link is the only way back to this pledge. <button id="copy" class="text" type="button">Copy my private link</button> <span id="copied" role="status"></span></p>
+      <details id="change"><summary>Change this pledge</summary>
+        <label for="new-limit" class="limit">Most you'd pay in a month<output id="new-limit-out" for="new-limit"></output><input id="new-limit" class="coin" type="range" min="10" max="200" step="5"></label>
+        <p class="small">A lower limit counts straight away. A higher one starts next month.</p>
+        <div class="buttons"><button id="pause" type="button">Pause</button><button id="stop" type="button">Stop for good</button></div>
+        <p id="changed" role="status"></p>
+      </details>
+      <p class="buttons"><button id="again" class="text" type="button">Start over with a new pledge</button><button id="rehearse" class="text" type="button" hidden>See this pledge on a past month</button></p>
+    </div>
+  </div>
+</section>
+
+<section id="kitty">
+  <div class="say"><h2 id="money-title">Everyone's pledges share one pot of money</h2><p id="money-text"></p></div>
+  <div class="view"><canvas id="jars" aria-hidden="true"></canvas><div id="jar-labels" class="labels"></div></div>
+</section>
+
+<section id="record">
+  <div class="say">
+    <h2 id="record-title">Every day is sealed, in order</h2>
+    <p>Each slip is one day of the record. Its flower is drawn from a seal, worked out from every line of that day and from the seal of the day before. Change one sen, and that day's flower and every later one come out different.</p>
+    <p class="buttons"><button id="check" class="main" type="button">Check every seal</button><button id="bend" type="button">Change one number</button></p>
+    <p id="found" role="status"></p>
+  </div>
+  <div class="view"><canvas id="line" aria-hidden="true"></canvas></div>
+  <div id="slip">
+    <p class="pick"><button id="prev" type="button" aria-label="The day before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><label for="day-of">Day</label><select id="day-of"></select><button id="later" type="button" aria-label="The next day"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></p>
+    <div class="cols"><figure><canvas id="flower" width="440" height="440" role="img" aria-label="This day's seal, drawn as a flower"></canvas><figcaption id="seal"></figcaption></figure>
+    <div class="scroll"><table><thead><tr><th>What</th><th>From</th><th>To</th><th>Amount</th></tr></thead><tbody id="slip-lines"></tbody></table></div></div>
+  </div>
+</section>
+
+<section id="books">
+  <div id="rules">
+    <h2>How it stays honest</h2>
+    <dl>
+      <div><dt>The weather</dt><dd>The service reads the public weather log itself and checks every line. Nobody can send it a rainy day.</dd></div>
+      <div><dt>The limit</dt><dd>It's checked when the bill is worked out, and the database checks it again.</dd></div>
+      <div><dt>The payment</dt><dd>One a month. A card fee on every weather day would eat the pledge. Here the fee is an example: 1.4% plus RM1.</dd></div>
+      <div><dt>The sponsor</dt><dd>On storm days the sponsor doubles pledges, up to RM150 a day. That money is released only when the donor's payment goes through.</dd></div>
+      <div><dt>The reserve</dt><dd>Rescuers are promised 95% of what the month should raise. The reserve covers bad months, and nothing is paid that isn't there.</dd></div>
+    </dl>
+  </div>
+  <div id="private">
+    <h2>What it knows about you</h2>
+    <p>A city, a limit and a pledge number. There's no account. The shared record shows pledge numbers and amounts, never who made them.</p>
+    <p id="mode"></p>
+  </div>
+  <p class="credit">Weather: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), from the ECMWF IFS model, not rain gauges. The forecast also uses NOAA's El Niño index. The test donors, sponsor, animals and money are pretend, and the landscapes are imagined.</p>
+</section>
+
+</main>
+<noscript><p style="padding:16px">This page needs JavaScript.</p></noscript>
+<script type="module" src="js/pledge.js"></script>
+</body>
+</html>

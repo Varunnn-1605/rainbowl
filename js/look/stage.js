@@ -5,7 +5,7 @@ import { makeView, toScreen, texture, still, ease, clamp, NOISE, OUT } from "./e
 
 const C = (r, g, b) => new THREE.Color(r, g, b);
 // sun: strength and colour of sunlight. air: colour of the haze. haze: how thick it is. cover: cloud.
-const WEATHER = {
+export const WEATHER = {
   calm:  { sun: C(.86, .82, .74), sky: C(.60, .64, .68), top: C(.11, .33, .62), low: C(.70, .85, .92), air: C(.62, .77, .84), haze: .55, cover: .46, glow: .25, wind: .30, key: C(2.7, 2.45, 2.1), fill: C(.78, .92, 1.05), pupil: .34 },
   hot:   { sun: C(1.34, 1.18, .92), sky: C(.62, .63, .60), top: C(.075, .31, .70), low: C(.74, .86, .88), air: C(.80, .84, .78), haze: .85, cover: .16, glow: 1, wind: .10, key: C(3.9, 3.3, 2.45), fill: C(.86, .92, .95), pupil: .06 },
   rain:  { sun: C(.05, .05, .05), sky: C(.45, .52, .55), top: C(.30, .38, .43), low: C(.56, .65, .68), air: C(.50, .59, .62), haze: 2.6, cover: .92, glow: 0, wind: .55, key: C(1.15, 1.22, 1.25), fill: C(.80, .94, 1.02), pupil: .72 },
