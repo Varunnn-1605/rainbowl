@@ -102,7 +102,8 @@ export async function sealDay(db, date) {
     db.prepare("SELECT ref, kind, src, dst, sen FROM ledger WHERE date = ? ORDER BY ref").bind(date)]);
   if (day.seal) return day.seal;
   const seal = await daySeal(before?.seal ?? "", day, lines);
-  await db.prepare("UPDATE day SET lines = ?, seal = ? WHERE date = ? AND seal IS NULL").bind(lines.length, seal, date).run(); return seal;
+  const sum = kind => lines.reduce((t, l) => t + (l.kind === kind ? l.sen : 0), 0);
+  await db.prepare("UPDATE day SET lines = ?, billed = ?, matched = ?, seal = ? WHERE date = ? AND seal IS NULL").bind(lines.length, sum("bill"), sum("match"), seal, date).run(); return seal;
 }
 
 /** A donor fixed their payment: collect the old bill. The reserve covered it, so the reserve gets it back. */

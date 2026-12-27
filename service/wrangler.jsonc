@@ -1,10 +1,10 @@
 {
-  // Everything Cloudflare needs. The database is created on the first deploy.
+  // Everything Cloudflare needs. The database id is an address, not a secret.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rainbowl",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
-  "d1_databases": [{ "binding": "DB", "database_name": "rainbowl" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "rainbowl", "database_id": "2d8df301-faa7-4c3a-9ae9-54fdb9e5b986" }],
   "ratelimits": [{ "name": "LIMITER", "namespace_id": "1605", "simple": { "limit": 20, "period": 60 } }],
   "triggers": { "crons": ["23 * * * *"] },
   "vars": { "WEATHER_LOG": "https://varunnn-1605.github.io/rainbowl/data/latest.json" },

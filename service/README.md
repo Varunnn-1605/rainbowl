@@ -50,7 +50,7 @@ If the payment fails, the sponsor's money goes back to the pot, the reserve cove
 
 ## The ledger
 
-Every movement is one line: an amount leaves one account and arrives in another. A balance is a sum over lines, so nothing can drift.
+Every movement is one line: an amount leaves one account and arrives in another. The database adds each line to both balances itself, so no code can change a balance without a line. The tests add up every line and check that both give the same balances.
 
 | Line | From | To |
 |---|---|---|
@@ -102,17 +102,17 @@ npx wrangler dev         # the whole thing on your computer, at http://localhost
 
 The tests check, among other things, that bills equal the Replay page's bills for 6 cities, 5 limits and 6 months, that 14 months in a row balance to zero, and that one month worked out by separate code gives the same payouts.
 
-## Put it online
+## Where it runs
 
-1. Make a free Cloudflare account.
-2. In Workers, create a new one from a Git repository and pick `rainbowl`. Set the root directory to `service` and the deploy command to `npx wrangler deploy`. The database is created on the first deploy.
-3. Put the service's address in `service.json`, such as `{ "api": "https://rainbowl.example.workers.dev" }`, and push. The page switches from the practice copy to the shared record by itself.
+It has been online since 27 December 2026 at `https://rainbowl.varunnn-1605.workers.dev`, on Cloudflare's free plan. Try `/v1/book`. `service.json` tells the page where to find it. Set it back to `{ "api": null }` and the page uses the practice copy.
 
-The first run opens the book with 60 test pledges, a RM600 sponsor's pot and a RM300 reserve, all pretend.
+The first run opened the book with 60 test pledges, a RM600 sponsor's pot and a RM300 reserve, all pretend.
+
+To send a change: run the tests, then `npx wrangler deploy` in this folder, signed in to the Cloudflare account. The record stays, because the database is separate from the code.
 
 ## Known limits
 
-- It has run on Cloudflare's simulator, which doesn't enforce the free plan's 10 ms of computing per request. Measured on a test machine, a day took under 2 ms with 1,500 pledges and a month end under 10 ms, not counting the database.
+- The free plan allows 5 million database rows read a day, 100,000 written, and 10 ms of computing per request. After four simulated months with 100 pledges, a visit to the shared totals read 155 rows, one donor's page 365, and a month end about 28,000 with 2,700 written. On a test machine a day took under 2 ms of computing with 1,500 pledges, and a month end under 10 ms.
 - Donors who lose their private link can't get back in. There is no account to recover.
 - The card fee is an example: 1.4% plus RM1. It weighs heavily on a pledge that starts late in a month.
 - One group of six example animals stands in for all rescuers.

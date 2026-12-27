@@ -40,6 +40,16 @@ test("money is never made or lost, and the working accounts end every month empt
   assert.equal(await b.balance("outside"), -90000, "only the opening money comes from outside");
 });
 
+test("the balances the database keeps equal the sum of every line, on every kind of day", async () => {
+  const b = await start("2025-10-01", "2026-01-31"); const late = await open(b, "Kuala Lumpur", 5000, "fails"); for (const c of CITIES) await open(b, c, 3000);
+  const added = `SELECT name, SUM(sen) AS sen FROM (SELECT CASE WHEN dst LIKE 'donor:%' THEN 'donors' ELSE dst END AS name, sen FROM ledger UNION ALL SELECT CASE WHEN src LIKE 'donor:%' THEN 'donors' ELSE src END, -sen FROM ledger) GROUP BY name ORDER BY name`;
+  const check = async why => { const kept = await b.all("SELECT name, sen FROM account ORDER BY name"); assert.deepEqual(kept, await b.all(added), why); const { body } = await b.ask("GET", "book"); assert.deepEqual(body.accounts, Object.fromEntries(kept.map(k => [k.name, k.sen])));
+    for (const [k, kind] of [["pledged", "bill"], ["matched", "match"]]) assert.equal(body.month[k], await b.sum("SELECT SUM(sen) AS n FROM ledger WHERE kind = ? AND date >= ?", kind, body.month.month), `${k} ${why}`); };
+  await check("opening day"); for (const d of ["2025-10-01", "2025-10-17", "2025-10-31", "2025-11-01", "2025-11-30"]) { await b.to(d); await check(d); }
+  assert.equal((await b.ask("PATCH", "pledges/" + late.id, { method: "works" }, late.key)).status, 200); assert.equal((await b.ask("POST", `pledges/${late.id}/pay`, null, late.key)).status, 200); await check("a late payment");
+  await b.to("2026-01-31"); await check("four months in");
+});
+
 test("a month worked out again by hand, line by line", async () => {
   const month = "2024-04", b = await start(month + "-01", "2024-04-30"); await b.to("2024-04-30");
   let pot = 60000; const bill = {}, held = {}, limit = {}, people = await b.all("SELECT * FROM pledge ORDER BY id");

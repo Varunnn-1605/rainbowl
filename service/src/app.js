@@ -100,7 +100,7 @@ async function show(env, p) {
       FROM weather w LEFT JOIN ledger l ON l.pledge = ?1 AND l.date = w.date AND l.kind IN ('bill','match') WHERE w.city = ?2 AND w.date >= ?3 GROUP BY w.date ORDER BY w.date`, p.id, p.city, p.starts_on > seen ? p.starts_on : seen),
     q("SELECT month, limit_sen, rate_sen FROM term WHERE pledge = ? ORDER BY month", p.id), q("SELECT month, sen, fee_sen, status, tried_on FROM payment WHERE pledge = ? ORDER BY month", p.id),
     q("SELECT * FROM month WHERE month IN (SELECT month FROM payment WHERE pledge = ?)", p.id), q("SELECT * FROM price WHERE city = ? AND month >= ? ORDER BY month", p.city, seen),
-    q("SELECT substr(l.date, 1, 7) AS month, a.name, a.kind, a.need, l.sen FROM ledger l JOIN animal a ON l.dst = 'animal:' || a.id WHERE l.kind = 'animal' AND substr(l.date, 1, 7) IN (SELECT month FROM payment WHERE pledge = ?) ORDER BY l.sen DESC", p.id)])).map(r => r.results);
+    q("SELECT y.month, a.name, a.kind, a.need, l.sen FROM payment y CROSS JOIN animal a JOIN ledger l ON l.ref = 'animal:' || a.id || ':' || y.month WHERE y.pledge = ? ORDER BY l.sen DESC", p.id)])).map(r => r.results);
   const start = p.starts_on.slice(0, 7), next = cards.find(c => c.month === (start > open ? start : open));
   return {
     pledge: { id: p.id, city: p.city, limit_sen: p.limit_sen, method: p.method, status: p.status, created_on: p.created_on, starts_on: p.starts_on },
@@ -115,8 +115,7 @@ async function book(env) {
   const last = await lastDay(env.DB), month = nextDay(last.date).slice(0, 7), q = (sql, ...v) => env.DB.prepare(sql).bind(...v);
   const [people, accounts, now, months, animals, opened] = (await env.DB.batch([
     q("SELECT SUM(1 - test) AS people, SUM(test) AS testers FROM pledge WHERE status <> 'stopped'"),
-    q("SELECT name, SUM(sen) AS sen FROM (SELECT CASE WHEN dst LIKE 'donor:%' THEN 'donors' ELSE dst END AS name, sen FROM ledger UNION ALL SELECT CASE WHEN src LIKE 'donor:%' THEN 'donors' ELSE src END, -sen FROM ledger) GROUP BY name"),
-    q("SELECT COALESCE(SUM(sen) FILTER (WHERE kind = 'bill'), 0) AS pledged, COALESCE(SUM(sen) FILTER (WHERE kind = 'match'), 0) AS matched FROM ledger WHERE date >= ?", month),
+    q("SELECT name, sen FROM account ORDER BY name"), q("SELECT COALESCE(SUM(billed), 0) AS pledged, COALESCE(SUM(matched), 0) AS matched FROM day WHERE date >= ?", month),
     q("SELECT * FROM month ORDER BY month DESC LIMIT 12"), q("SELECT id, name, kind, need, cost_sen, have_sen FROM animal ORDER BY rowid"), q("SELECT MIN(date) AS date FROM day")])).map(r => r.results);
   return { complete_to: last.date, opened_on: opened[0].date, seal: last.seal, ...people[0], accounts: Object.fromEntries(accounts.map(a => [a.name, a.sen])), month: { month, ...now[0] }, months, animals };
 }
