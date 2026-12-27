@@ -22,7 +22,7 @@
 #photo{position:absolute;width:1px;height:1px;opacity:0}.file{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;border-radius:999px;background:#dfe8dc;font-weight:700!important;cursor:pointer}.file:hover{background:#cfdccb}#photo:focus-visible+.file{outline:3px solid var(--sun);outline-offset:3px}#card-part .small{margin-top:12px}
 #remind .buttons:not(.no) button,#card-part .buttons>*{padding-inline:17px}
 #answers{margin-top:26px;border-top:1px solid #d8dfd2}#answers h2{margin-top:18px}#answers p{margin-top:12px}
-#report{font:inherit;width:100%;margin-top:10px;border:0;background:#edf2e8;padding:12px 14px;font-size:15px;line-height:1.5;resize:none;display:block}
+#report{font:inherit;color:var(--ink);width:100%;margin-top:10px;border:0;background:#edf2e8;padding:12px 14px;font-size:15px;line-height:1.5;resize:none;display:block}
 #one-bill{max-width:1180px;margin:0 auto;padding:64px clamp(18px,3.4vw,52px) 60px;display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:44px clamp(40px,7vw,100px);align-items:start}
 .slip{background:#fbfaf4;padding:24px 26px 34px;transform:rotate(-1.1deg);filter:drop-shadow(0 16px 16px rgba(20,30,30,.22));--z:calc(100% - 9px);clip-path:polygon(0 0,100% 0,100% var(--z),95% 100%,90% var(--z),85% 100%,80% var(--z),75% 100%,70% var(--z),65% 100%,60% var(--z),55% 100%,50% var(--z),45% 100%,40% var(--z),35% 100%,30% var(--z),25% 100%,20% var(--z),15% 100%,10% var(--z),5% 100%,0 var(--z))}
 .slip h2{font-size:30px}.slip table{margin:14px 0 12px}.slip td{padding:9px 0;border-bottom:2px dotted #b9c6bd}.slip td:last-child{text-align:right;font-weight:600;white-space:nowrap;padding-left:14px}
