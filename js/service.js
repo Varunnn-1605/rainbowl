@@ -6,7 +6,7 @@ const reach = (...a) => fetch(...a).catch(() => { throw new Error("The service d
 
 export async function connect() {
   try {
-    const { api } = await (await fetch("service.json")).json(); if (!api) return null;
+    const { api } = await (await fetch("service.json", { cache: "no-cache" })).json(); if (!api) return null;
     const ask = async (method, path, body, key) => say(await reach(`${api}/v1/${path}`, { method, cache: "no-store", signal: AbortSignal.timeout(9000), headers: { ...(body && { "content-type": "application/json" }), ...(key && { authorization: "Bearer " + key }) }, body: body && JSON.stringify(body) }));
     await ask("GET", "book"); return { live: true, ask };
   } catch (e) { console.warn("the shared service can't be reached, so the page uses the practice copy", e); return null; }
