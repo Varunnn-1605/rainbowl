@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>RainBowl pet days (trial)</title>
+<meta name="claude:search" content="Trial page for a second way to give on RainBowl. Add your pet's birthday or the day they came home and choose a gift. See the reminder that would arrive a week before, then watch the day itself in 3D: your pet with a hibiscus, bunting over a verandah, and kibble flying into a rescue animal's bowl. Ends with a picture card to share and an example bill. Nothing is billed.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 14h26l-3 12H6z' fill='%23c7303c'/%3E%3Cpath d='M10 3l-2 6M17 3l-2 6M24 3l-2 6' stroke='%2324566a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/rakkas.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="js/petday.js">
+<link rel="modulepreload" href="js/look/together.js">
+<link rel="modulepreload" href="js/vendor/three.js">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pledge.css">
+<link rel="stylesheet" href="petday.css">
+</head>
+<body>
+<main>
+
+<section id="counter" aria-label="Your pet's day">
+  <div id="shop"><canvas id="pair" aria-hidden="true"></canvas></div>
+  <div id="panel">
+    <p class="home"><a href="index.html" id="home">RainBowl</a></p>
+
+    <form id="add" novalidate>
+      <h1>Give a little on your pet's day</h1>
+      <p>Once a year, on the day you choose, your gift goes to the rescue animal whose bowl is lowest. We'd remind you a week before.</p>
+      <label for="pet-name" class="field">Your pet's name<input id="pet-name" type="text" maxlength="14" autocomplete="off" spellcheck="false"></label>
+      <fieldset class="looks"><legend>Looks a bit like</legend><div id="coats"></div></fieldset>
+      <fieldset><legend>The day to mark</legend>
+        <div class="pair"><label><input type="radio" name="occasion" id="is-birthday" value="birthday" checked><span>Birthday</span></label><label><input type="radio" name="occasion" id="is-home" value="home"><span>Day they came home</span></label></div>
+        <div class="date"><select id="d-day" aria-label="Day"></select><select id="d-month" aria-label="Month"></select><select id="d-year" aria-label="Year"></select></div>
+      </fieldset>
+      <fieldset><legend>Your gift, once a year</legend><div class="pair" id="gifts"></div></fieldset>
+      <p id="problem" role="alert"></p>
+      <button class="main" type="submit" id="turn-on">Turn this day on</button>
+      <p class="buttons no"><button id="not-me" class="text" type="button">Not for me</button><button id="no-pet" class="text" type="button">I don't have a pet</button></p>
+      <p class="small">We're trying this idea out. Nothing is billed, and what you type stays on this page.</p>
+    </form>
+
+    <div id="remind" hidden>
+      <p class="when" id="r-when"></p>
+      <h1 id="r-title" tabindex="-1"></h1>
+      <p id="r-lead"></p>
+      <blockquote id="bubble"></blockquote>
+      <div class="buttons"><button id="keep" class="main" type="button">Keep it</button><button id="change-it" type="button" aria-expanded="false">Change it</button><button id="skip" type="button">Skip this year</button></div>
+      <fieldset id="other" hidden><legend>A different gift this year</legend><div class="pair" id="gifts-2"></div></fieldset>
+      <p class="buttons no"><button id="died" class="text" type="button">My pet has died</button></p>
+    </div>
+
+    <div id="today" hidden>
+      <p class="when" id="t-when"></p>
+      <h1 id="t-title" tabindex="-1"></h1>
+      <p id="t-news"></p>
+      <div id="card-part" hidden>
+        <h2 id="card-title">A card to share</h2>
+        <img id="card" alt="">
+        <div class="buttons"><button id="share" class="main" type="button">Share it</button><button id="save" type="button">Save the picture</button><input id="photo" type="file" accept="image/*"><label class="file" for="photo" id="photo-label">Use a real photo</label><button id="no-photo" class="text" type="button" hidden>Take the photo off</button></div>
+        <p class="small" id="card-note" role="status"></p>
+        <p class="small">A photo is only used to draw this picture. It never leaves your device unless you share the card.</p>
+      </div>
+    </div>
+
+    <div id="done" hidden>
+      <h1 id="d-title" tabindex="-1"></h1>
+      <p id="d-text"></p>
+    </div>
+
+    <div id="answers" hidden>
+      <h2>Your answers for the trial</h2>
+      <fieldset><legend id="ask-real">Would you turn this on if it were real?</legend>
+        <div class="pair"><label><input type="radio" name="real" id="real-yes" value="yes"><span>Yes</span></label><label><input type="radio" name="real" id="real-maybe" value="maybe"><span>Maybe</span></label><label><input type="radio" name="real" id="real-no" value="no"><span>No</span></label></div>
+      </fieldset>
+      <p>This page sends nothing by itself. Copy these lines and send them to whoever gave you the link.</p>
+      <textarea id="report" rows="5" readonly aria-label="Your answers"></textarea>
+      <div class="buttons"><button id="copy-report" type="button">Copy my answers</button><button id="restart" class="text" type="button">Start again</button></div>
+      <p class="small" id="copied-report" role="status"></p>
+    </div>
+  </div>
+</section>
+
+<section id="one-bill">
+  <div class="slip">
+    <h2>November 2026</h2>
+    <p>Kuala Lumpur, limit <span id="b-limit"></span></p>
+    <table><tbody id="b-lines"></tbody></table>
+    <p class="small">An example. Nothing is billed.</p>
+  </div>
+  <div class="how">
+    <h2>How the gift would be billed</h2>
+    <dl>
+      <div><dt>With the month's bill</dt><dd id="how-fee"></dd></div>
+      <div><dt>On top of your limit</dt><dd id="how-most"></dd></div>
+      <div><dt>Once a year, at most</dt><dd>Change it or skip it until the day before. If your pledge is paused or stopped, no gift is added.</dd></div>
+      <div><dt>Only after you've paid</dt><dd>The gift goes to the animal once your payment has gone through. Rescuers are never promised it in advance.</dd></div>
+    </dl>
+  </div>
+  <p class="credit">The rescue animals here are pretend, and the landscape is imagined. The November bill uses real weather from <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) and an example card fee of 1.4% plus RM1.</p>
+</section>
+
+</main>
+<noscript><p style="padding:16px">This page needs JavaScript.</p></noscript>
+<script type="module" src="js/petday.js"></script>
+</body>
+</html>
