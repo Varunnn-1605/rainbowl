@@ -2,6 +2,7 @@
 // The money comes only from rules.js and replay.js. The 3D pictures in look/ are told what to show.
 import { PAYS } from "./rules.js";
 import { playMonth, historyOf, daysIn } from "./replay.js";
+import { estimate, costOf, beads, FOOD } from "./care.js";
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -18,27 +19,29 @@ const still = matchMedia("(prefers-reduced-motion:reduce)");
 
 const START = {
   city: "Kuala Lumpur", month: "2024-04", trigger: "both", limit: 2000, donors: 100, pot: 50000,
+  // Invented listings, in the dataset's own codes. The food part of `cost` is filled in by care.js.
   animals: [
-    { name: "Kopi", kind: "dog", need: "Food", cost: 36000, have: 21600 },
-    { name: "Santan", kind: "cat", need: "Food", cost: 24000, have: 2400 },
-    { name: "Roti", kind: "dog", need: "Food and skin treatment", cost: 60000, have: 12000 },
-    { name: "Kaya", kind: "cat", need: "Food", cost: 24000, have: 18000 },
-    { name: "Kicap", kind: "cat", need: "Surgery bill", cost: 180000, have: 20000 },
-    { name: "Onde", kind: "dog", need: "Food", cost: 38000, have: 19000 },
+    { name: "Kopi", kind: "dog", need: "Food", vet: 0, have: 12000, facts: { Type: 1, Breed1: 307, Age: 30, Gender: 1, Sterilized: 1, PhotoAmt: 2 } },
+    { name: "Santan", kind: "cat", need: "Food and sterilizing", vet: 18000, have: 2400, facts: { Type: 2, Breed1: 266, Age: 2, Gender: 2, Vaccinated: 2, PhotoAmt: 4 } },
+    { name: "Roti", kind: "dog", need: "Food and skin treatment", vet: 40000, have: 12000, facts: { Type: 1, Breed1: 307, Age: 14, Gender: 2, PhotoAmt: 1 } },
+    { name: "Kaya", kind: "cat", need: "Food", vet: 0, have: 7000, facts: { Type: 2, Breed1: 266, Age: 9, Gender: 1, Sterilized: 1, PhotoAmt: 3 } },
+    { name: "Kicap", kind: "cat", need: "Food and surgery", vet: 160000, have: 20000, facts: { Type: 2, Breed1: 266, Age: 24, Gender: 1, Vaccinated: 3, Health: 2, PhotoAmt: 1 } },
+    { name: "Onde", kind: "dog", need: "Food and sterilizing", vet: 25000, have: 19000, facts: { Type: 1, Breed1: 307, Age: 4, Gender: 2, Vaccinated: 2, PhotoAmt: 5 } },
   ],
 };
+for (const a of START.animals) a.facts = { Breed2: 0, Fee: 0, State: 41326, VideoAmt: 0, named: 1, words: 45, Health: 1, Quantity: 1, MaturitySize: 2, Vaccinated: 1, Dewormed: 1, Sterilized: 2, ...a.facts };
 const SKY = { S: "storm", R: "rain", H: "hot", "-": "calm" };
-const KEY = "rainbowl-replay-1";
+const KEY = "rainbowl-replay-2";
 
-let data, s = structuredClone(START), play = null, at = 0, before = -1, timer = 0, view = "both", met = -1;
-const look = { stage: null, gauges: null, river: null, jars: null, field: null };   // the 3D pictures, once they have loaded
+let data, s = structuredClone(START), play = null, at = 0, before = -1, timer = 0, view = "both", met = -1, model, caring = 0;
+const look = { stage: null, gauges: null, river: null, jars: null, sempoa: null, field: null };   // the 3D pictures, once they have loaded
 
 /* ---------- remember settings in this browser, and share a month by link ---------- */
 function remember() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: nothing to do */ } }
 function recall() {
   try {
     const old = JSON.parse(localStorage.getItem(KEY));
-    if (old && data.prices[old.city]?.[old.month] && PAYS[old.trigger] && old.animals?.length === START.animals.length && [old.limit, old.donors, old.pot].every(Number.isFinite)) s = { ...s, ...old };
+    if (old && data.prices[old.city]?.[old.month] && PAYS[old.trigger] && old.animals?.length === START.animals.length && old.animals.every(a => a.facts) && [old.limit, old.donors, old.pot].every(Number.isFinite)) s = { ...s, ...old };
   } catch { /* unreadable: start fresh */ }
 }
 function readLink() {
@@ -116,7 +119,7 @@ const fullness = (a, got) => a.cost ? Math.min(1, (a.have + got) / a.cost) : 1;
 function showBowls(f, end, stepped) {
   const gets = (end || f).gets, levels = s.animals.map((a, i) => fullness(a, gets[i])); look.stage?.levels(levels, !stepped);
   [...$("bowls").children].forEach((li, i) => { const b = li.firstChild; b.lastChild.textContent = pct(levels[i]) + " full"; b.setAttribute("aria-label", `${s.animals[i].name}, ${s.animals[i].kind}, bowl ${pct(levels[i])} full. Meet ${s.animals[i].name}`); });
-  if (met >= 0) { const a = s.animals[met], got = gets[met]; $("meet-name").textContent = a.name; $("meet-need").textContent = `${a.need}: ${rm(a.cost)} this month`; $("meet-had").style.width = pct(a.cost ? a.have / a.cost : 1); $("meet-got").style.width = pct(a.cost ? got / a.cost : 0);
+  if (met >= 0) { const a = s.animals[met], got = gets[met]; $("meet-name").textContent = a.name; $("meet-need").textContent = `${a.need}: ${rm(a.cost)}`; $("meet-had").style.width = pct(a.cost ? a.have / a.cost : 1); $("meet-got").style.width = pct(a.cost ? got / a.cost : 0);
     const gap = a.cost - a.have - got; $("meet-money").textContent = `${a.name} already had ${rm(a.have)}. The weather has added ${whole(got)}${gap > 50 ? `, so ${whole(gap)} is still missing` : ", so the bowl is full"}.`; }
 }
 function meet(i) { if (i === met && i >= 0) i = -1; met = i; look.stage?.focus(i); $("meet").hidden = i < 0; $("stage").classList.toggle("meeting", i >= 0); if (i >= 0) { const f = play.frames[Math.min(at, play.frames.length - 1)]; showBowls(f, atEnd() ? play.end : null, true); } }
@@ -178,6 +181,27 @@ function showAnimals() {
   }));
 }
 
+/* ---------- how long an animal will need care, and why ---------- */
+const AGES = [0, 1, 2, 3, 4, 6, 9, 12, 18, 24, 30, 36, 60, 84, 120], old = m => m < 1 ? "under a month old" : m < 24 ? `${m} month${m === 1 ? "" : "s"} old` : `${+(m / 12).toFixed(1)} years old`, many = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const SAY = {                                // each fact in words, for this listing
+  age: x => old(x.Age).replace(/^./, c => c.toUpperCase()), breed: x => ({ 307: "Mixed-breed dog", 266: "Domestic short hair cat" })[x.Breed1] ?? "Its breed", photos: x => x.PhotoAmt ? many(x.PhotoAmt, "photo") : "No photos", sterilized: x => x.Sterilized === 1 ? "Already sterilized" : "Not sterilized yet",
+  vaccinated: x => ["", "Vaccinated and dewormed", "Not vaccinated yet", "Vaccines not known"][x.Vaccinated], quantity: x => x.Quantity === 1 ? "Listed alone" : `${x.Quantity} in one listing`, text: () => "Length of the description", place: () => "Listed in Selangor", fee: () => "Free to adopt", gender: x => x.Gender === 1 ? "Male" : "Female", size: () => "Medium size", health: x => x.Health === 1 ? "Healthy" : "Minor injury",
+};
+const reckon = a => { const e = estimate(model, a.facts); a.cost = costOf(e.days, a.facts, a.vet); return e; };
+function showCare() {
+  const a = s.animals[caring], x = a.facts, e = estimate(model, x), n = beads(e.p), days = Math.round(e.days), food = costOf(e.days, x), nearest = AGES.reduce((b, m, i) => Math.abs(m - x.Age) < Math.abs(AGES[b] - x.Age) ? i : b, 0);
+  $("care-title").textContent = `Of 100 animals like ${a.name}, about ${n[4]} would still be waiting after 100 days.`;
+  $("care-days").textContent = `Plan at least ${days} days`; $("care-cost").textContent = `${rm(food)} of food at ${rm(FOOD[x.Type])} a day${x.Quantity > 1 ? ` for each of ${x.Quantity}` : ""}` + (a.vet ? `, plus ${rm(a.vet)} for ${a.need.replace("Food and ", "")}` : "");
+  $("typical").textContent = `A typical listing needs about ${Math.round(e.typical)} days. These facts moved ${a.name}'s estimate the most:`;
+  const top = e.why.filter(w => Math.abs(w.days) >= .5).slice(0, 5), most = Math.max(12, ...top.map(w => Math.abs(w.days)));
+  $("why").replaceChildren(...top.map(w => { const d = Math.round(w.days), bar = el("i", { className: d > 0 ? "more" : "less" }); bar.style.setProperty("--w", Math.abs(w.days) / most); return el("li", {}, el("span", { textContent: SAY[w.fact](x) }), el("span", { className: "bar" }, bar), el("b", { textContent: `${d > 0 ? "+" : "−"}${many(Math.abs(d), "day")}` })); }));
+  $("stages").replaceChildren(...["same day", "in a week", "in a month", "in 3 months", "still waiting"].map((t, i) => el("li", { className: "s" + i }, el("b", { textContent: n[i] }), el("span", { textContent: t }))));
+  $("care-age").value = nearest; $("care-age-out").textContent = old(x.Age).replace(" old", ""); $("care-photos").value = x.PhotoAmt; $("care-photos-out").textContent = x.PhotoAmt || "None"; $("care-count").value = x.Quantity; $("care-count-out").textContent = x.Quantity; ["care-age", "care-photos", "care-count"].forEach(slide);
+  [...$("who").children].forEach((b, i) => b.setAttribute("aria-pressed", i === caring));
+  look.sempoa?.write(`100 like ${a.name}`); look.sempoa?.seat(slug(a.name)); look.sempoa?.count(n);
+}
+function tune(key, value) { const a = s.animals[caring]; a.facts[key] = value; reckon(a); showAnimals(); rebuild(); showCare(); }
+
 /* ---------- the 3D pictures: each one loads when you get near it ---------- */
 const nearby = (e, make) => new IntersectionObserver((es, o) => { if (es.some(x => x.isIntersecting)) { o.disconnect(); make().catch(err => { console.error(err); e.closest(".view")?.setAttribute("hidden", ""); if (e.id === "field") document.querySelector("#history details").open = true; }); } }, { rootMargin: "700px" }).observe(e);
 const again = () => { const was = before; show(); before = was < 0 ? at : before; };
@@ -203,6 +227,10 @@ async function loadPictures() {
     const { makeJars } = await import("./look/jars.js"), box = $("jar-labels");
     look.jars = await makeJars($("jars"), "./", { onPlace: p => { [...box.children].slice(0, 4).forEach((d, i) => { const half = d.offsetWidth / 2 + 4; d.style.transform = `translate(${Math.max(half, Math.min(box.clientWidth - half, p.jars[i][0])).toFixed(1)}px,${p.jars[i][1].toFixed(1)}px) translateX(-50%)`; }); const r = box.lastChild; r._w ||= r.offsetWidth; const w = r.offsetWidth; move(r, Math.min(box.clientWidth - w - 4, p.ring[0] + 4), p.ring[1] - 11); } }); again();
   });
+  nearby($("sempoa"), async () => {
+    const { makeSempoa } = await import("./look/sempoa.js"), narrow = matchMedia("(max-width:900px)");
+    look.sempoa = await makeSempoa($("sempoa"), "./", { place: (w, h) => { if (narrow.matches) return { x: 0, y: 0, w, h: h - 34 }; const r = $("card").getBoundingClientRect(), c = $("sempoa").getBoundingClientRect(); return { x: 0, y: 0, w: Math.max(300, r.left - c.left), h: h - 30 }; } }); showCare(); $("care").classList.add("ready");
+  });
   nearby($("field"), async () => {
     const { makeField } = await import("./look/field.js"), box = $("field-labels"), tip = $("field-tip"), ms = [..."JFMAMJJASOND"].map(m => el("span", { textContent: m })), ys = ["2020", "2021", "2022", "2023", "2024", "2025", "2026"].map(y => el("span", { textContent: y })), string = el("span", { className: "string", textContent: "60%" }); box.append(...ms, ...ys, string);
     look.field = await makeField($("field"), { onPick: m => { s.trigger = view; open(s.city, m.month); $("stage").scrollIntoView({ behavior: still.matches ? "auto" : "smooth" }); },
@@ -223,16 +251,18 @@ function wire() {
   $("pot").oninput = e => { s.pot = e.target.value * 100; rebuild(); };
   $("play").onclick = () => setPlaying(!timer);
   $("day").oninput = e => goTo(+e.target.value);                              // arrow keys
+  $("care-age").oninput = e => tune("Age", AGES[e.target.value]); $("care-photos").oninput = e => tune("PhotoAmt", +e.target.value); $("care-count").oninput = e => tune("Quantity", +e.target.value);
+  $("meet-why").onclick = () => { caring = met; showCare(); $("care").scrollIntoView({ behavior: still.matches ? "auto" : "smooth" }); };
   $("meet-close").onclick = () => { const i = met; meet(-1); $("bowls").children[i]?.firstChild.focus({ preventScroll: true }); };
   addEventListener("keydown", e => { if (e.key === "Escape" && met >= 0) $("meet-close").click(); });
   $("invite").hidden = window.self !== window.top; $("invite").onclick = invite;   // inside a preview frame the address isn't the real one
-  $("reset").onclick = () => { setPlaying(false); s = structuredClone(START); at = 12; writeLink(); look.stage?.setCity(slug(s.city)); meet(-1); showAnimals(); rebuild(); setPlaying(false); };
+  $("reset").onclick = () => { setPlaying(false); s = structuredClone(START); at = 12; writeLink(); look.stage?.setCity(slug(s.city)); meet(-1); showAnimals(); rebuild(); showCare(); setPlaying(false); };
   addEventListener("hashchange", () => { if (readLink()) { at = 0; look.stage?.setCity(slug(s.city)); rebuild(); setPlaying(true); } });
 }
 
 async function start() {
   const get = async name => { const r = await fetch(`data/${name}.json`); if (!r.ok) throw new Error(`${name}.json: ${r.status}`); return r.json(); };
-  const [prices, days] = await Promise.all([get("prices"), get("days")]);
+  const [prices, days, care] = await Promise.all([get("prices"), get("days"), get("care")]); model = care; START.animals.forEach(reckon); s = structuredClone(START);
   data = { prices: prices.prices, days: days.days };
   recall(); readLink(); view = s.trigger;
   $("city").append(...Object.keys(data.prices).map(c => new Option(c, c)));
@@ -240,7 +270,8 @@ async function start() {
   $("data-to").textContent = `Data to ${say(new Date(days.data_to + "T00:00:00Z"), { day: "numeric", month: "long", year: "numeric" })}.`;
   $("bowls").append(...s.animals.map((a, i) => el("li", {}, el("button", { type: "button", onclick: () => meet(i) }, el("b", { textContent: a.name }), el("span")))));
   $("jar-labels").append(...Array.from({ length: 4 }, () => el("div", {}, el("b"), el("span"))), el("div", { className: "promise" }));
-  showAnimals(); wire(); at = 12; rebuild();
+  $("who").append(...s.animals.map((a, i) => el("button", { type: "button", textContent: a.name, onclick: () => { caring = i; showCare(); } })));
+  showAnimals(); wire(); at = 12; rebuild(); showCare();
   await loadPictures();
   if (!still.matches && !touched && at === 12 && scrollY < 200) setTimeout(() => { if (at === 12 && !timer && met < 0) { at = 0; before = -1; show(); setPlaying(true); } }, 1600);   // the month plays itself once
 }

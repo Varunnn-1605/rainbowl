@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>RainBowl replay</title>
-<meta name="description" content="An interactive 3D replay of a weather-triggered charity pledge. Pick a Malaysian city and a past month, press play, and watch rainy and hot days add to a donor's bill and fill six animals' food bowls on a timber verandah above the padi fields. Includes a rack of rain gauges, a forecast shown as a sampan on a river, coin jars for the money, a padi field for seven years of history and a ledger. A fundraising simulator with real weather and pretend money.">
+<meta name="description" content="An interactive 3D replay of a weather-triggered charity pledge. Pick a Malaysian city and a past month, press play, and watch rainy and hot days add to a donor's bill and fill six animals' food bowls on a timber verandah above the padi fields. Includes a rack of rain gauges, a forecast shown as a sampan on a river, coin jars for the money, an abacus whose 100 beads show how long an animal is likely to wait for a home, a padi field for seven years of history and a ledger. A fundraising simulator with real weather and pretend money.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 14h26l-3 12H6z' fill='%23c7303c'/%3E%3Cpath d='M10 3l-2 6M17 3l-2 6M24 3l-2 6' stroke='%2324566a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/rakkas.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="care.css">
 </head>
 <body>
 <main>
@@ -39,6 +40,7 @@
     <p id="meet-need"></p>
     <div class="meter"><i id="meet-had"></i><i id="meet-got"></i></div>
     <p id="meet-money"></p>
+    <button id="meet-why" type="button">Why this much?</button>
   </div>
   <ol id="bowls" aria-label="Animals and how full their bowls are"></ol>
 </section>
@@ -80,10 +82,34 @@
     </div>
     <details id="more">
       <summary>Change the animals and their costs</summary>
-      <p>These animals and costs are examples. Real figures should come from shelters.</p>
+      <p>The food part comes from the wait-time model below. The animals, the vet costs and the money they already have are examples. Real figures should come from shelters.</p>
       <div class="scroll"><table id="animals"><thead><tr><th>Animal</th><th>Needs</th><th>Costs (RM)</th><th>Already has (RM)</th></tr></thead><tbody></tbody></table></div>
     </details>
     <p class="row"><button id="invite" type="button">Send someone this month</button><button id="reset" type="button" class="quiet">Reset everything</button><span id="invited" role="status"></span></p>
+  </div>
+</section>
+
+<section id="care" aria-labelledby="care-title">
+  <div class="say">
+    <h2 id="care-title"></h2>
+    <p>An animal that waits longer needs more food money, so a model estimates the wait from its adoption listing. Each bead is one of 100 animals with the same listing. Green ones found a home, and red ones were still waiting after 100 days.</p>
+  </div>
+  <div class="desk">
+    <div class="view"><canvas id="sempoa" aria-hidden="true"></canvas><ol id="stages" aria-label="Out of 100 animals with this listing"></ol></div>
+    <div id="card">
+      <div id="who" role="group" aria-label="Pick an animal"></div>
+      <p class="plan"><b id="care-days"></b><span id="care-cost"></span></p>
+      <h3>Why this estimate</h3>
+      <p id="typical"></p>
+      <ul id="why"></ul>
+      <h3>Change the listing</h3>
+      <div class="tune">
+        <label for="care-age">Age<output id="care-age-out" for="care-age"></output><input id="care-age" class="coin" type="range" min="0" max="14" step="1"></label>
+        <label for="care-photos">Photos<output id="care-photos-out" for="care-photos"></output><input id="care-photos" class="silver" type="range" min="0" max="10" step="1"></label>
+        <label for="care-count">Animals in the listing<output id="care-count-out" for="care-count"></output><input id="care-count" class="brolly" type="range" min="1" max="6" step="1"></label>
+      </div>
+      <p class="fine">Changing these also changes the bowls above. The model finds patterns, not causes. It doesn't prove that photos shorten a wait, or that sterilizing lengthens one.</p>
+    </div>
   </div>
 </section>
 
@@ -111,6 +137,7 @@
       <div><dt>Price</dt><dd>Set before the month starts, using only earlier weather. The aim is to collect about 90% of the limit on average.</dd></div>
       <div><dt>Payout</dt><dd>Rescuers are promised 95% of forecast income. A reserve takes the extra in good months and pays the gap in bad ones.</dd></div>
       <div><dt>Bowls</dt><dd>Money always goes to the emptiest bowl first, and never past what that animal costs.</dd></div>
+      <div><dt>Costs</dt><dd>Food for the days the wait-time model plans, at an assumed RM3 a day for a dog and RM2 for a cat, plus example vet costs. The model learned from 11,887 past PetFinder.my listings and was tested on 1,096 rescuers it had never seen. Where it said 63%, 62% really waited that long. For any single animal it is typically about 31 days off.</dd></div>
     </dl>
   </div>
   <p class="credit">Weather: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), from the ECMWF IFS model, not rain gauges. The forecast also uses NOAA's El Niño index. Donors, sponsors, animals and money are simulated, and the landscapes are imagined, not views of the real cities. <span id="data-to"></span></p>

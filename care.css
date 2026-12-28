@@ -1,0 +1,32 @@
+/* How long an animal will need care: the abacus and its card. Colours and type come from style.css. */
+#care{padding-top:64px;background:linear-gradient(#e6eee0,#dfe6cf 60%)}
+#care .desk{display:grid;grid-template-columns:minmax(0,1fr);margin-top:26px;background:#2f5b54}
+#care .desk>*{grid-area:1/1}
+#care .view{position:sticky;top:0;height:min(100svh,780px);min-height:600px;overflow:hidden;align-self:start}
+#sempoa{opacity:0;transition:opacity .9s}#care.ready #sempoa{opacity:1}
+#card{position:relative;z-index:1;justify-self:end;align-self:start;width:430px;margin:22px clamp(14px,3.4vw,52px) 22px 0;padding:18px 26px 22px;background:#fbfaf4;box-shadow:0 26px 60px -18px rgba(16,24,20,.6)}
+#who{display:flex;flex-wrap:wrap;gap:4px 16px}
+#who button{min-height:44px;padding:0;border:0;background:none;font:400 22px/1 var(--sign);cursor:pointer;color:var(--soft);border-bottom:3px solid transparent}
+#who button:hover{color:var(--ink)}#who button[aria-pressed=true]{color:var(--hibiscus);border-color:var(--hibiscus)}
+.plan{margin-top:14px}.plan b{display:block;font:400 clamp(34px,3.2vw,42px)/1 var(--sign)}.plan span{display:block;margin-top:6px;font-variant-numeric:tabular-nums}
+#card h3{font-size:24px;line-height:1.1;margin:18px 0 4px}
+#typical,.fine{font-size:15px;color:var(--soft)}.fine{margin-top:8px}
+#why{list-style:none;margin:8px 0 0;padding:0}
+#why li{display:grid;grid-template-columns:minmax(0,1fr) 104px 66px;gap:10px;align-items:center;min-height:32px;font-size:16px;line-height:1.2}
+#why b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:14px;background:linear-gradient(var(--line),var(--line)) 50% 0/2px 100% no-repeat}
+.bar i{position:absolute;top:0;height:100%;width:calc(var(--w)*50%);transition:width .5s cubic-bezier(.3,1.3,.5,1)}
+.bar .more{left:calc(50% + 1px);background:var(--hibiscus);border-radius:0 4px 4px 0}.bar .less{right:calc(50% + 1px);background:#5c842c;border-radius:4px 0 0 4px}
+.tune{display:grid;gap:0;margin-top:4px}.tune label{display:grid;grid-template-columns:1fr auto;align-items:baseline;font-weight:600}.tune input{grid-column:1/-1}.tune output{font:400 24px/1 var(--sign)}
+.tune input[type=range]:not(#day){height:46px}
+#stages{list-style:none;position:absolute;left:0;bottom:0;margin:0;padding:8px clamp(14px,2.4vw,34px) 10px;display:flex;flex-wrap:wrap;gap:4px 20px;color:#fff;background:rgba(28,18,10,.72);right:0}
+#stages li{display:flex;align-items:center;gap:7px;font-size:15px;white-space:nowrap}#stages b{font:400 24px/1 var(--sign);font-variant-numeric:tabular-nums}
+#stages li::before{content:"";width:15px;height:15px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px rgba(255,255,255,.65)}
+.s0{--c:#e8dc9a}.s1{--c:#b5cc62}.s2{--c:#739b36}.s3{--c:#35602c}.s4{--c:#c7303c}
+#meet-why{margin-top:12px;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#dfe8dc;font-weight:700;cursor:pointer}#meet-why:hover{background:#cfdccb}
+@media (max-width:900px){
+  #care{padding-top:44px}#care .desk>*{grid-area:auto}#care .desk{background:#fbfaf4}
+  #care .view{position:sticky;top:0;z-index:2;height:clamp(290px,78vw,440px);min-height:0}#card{width:auto;margin:0;padding:12px 18px 26px;box-shadow:none;justify-self:stretch}
+  #stages{display:grid;grid-template-columns:repeat(4,auto) auto;justify-content:space-between;gap:0 6px;padding:6px 14px 8px}#stages li{display:grid;grid-template-columns:auto 1fr;column-gap:5px;font-size:12px;line-height:1.15;grid-auto-flow:dense}#stages li::before{width:11px;height:11px}#stages b{font-size:19px}#stages span{grid-column:1/-1}
+  #who{gap:0;justify-content:space-between}#who button{font-size:clamp(16px,4.9vw,22px)}#why li{grid-template-columns:minmax(0,1fr) 84px 64px}
+}
