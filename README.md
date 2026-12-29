@@ -5,6 +5,8 @@ Rain and heat in Malaysian cities add a little to a capped monthly pledge for re
 - `index.html` replays any past month.
 - `pledge.html` makes a pledge and follows it through a month. See [`service/README.md`](service/README.md) for how sign-up, payments and the permanent record work.
 
+Shelter stays, used only to forecast how much to raise after day 100: [Austin Animal Center](https://data.austintexas.gov/d/9t4d-g238), City of Austin (public domain).
+
 Weather data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), from the ECMWF IFS model. Fonts are under the SIL Open Font License; the licence files are in `fonts/`.
 
 Libraries: [three.js](https://threejs.org/) and [sql.js](https://sql.js.org/) (both MIT, licences in `js/vendor/`). The animals and landscapes were made for this project; the landscapes are imagined, not views of the real cities.

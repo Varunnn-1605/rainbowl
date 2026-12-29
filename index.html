@@ -99,6 +99,11 @@
     <div id="card">
       <div id="who" role="group" aria-label="Pick an animal"></div>
       <p class="plan"><b id="care-days"></b><span id="care-cost"></span></p>
+      <h3>If it waits longer</h3>
+      <div class="tune"><label for="care-wait"><span id="care-wait-name"></span><output id="care-wait-out" for="care-wait"></output><span id="bags" aria-hidden="true"></span><input id="care-wait" class="coin" type="range" min="10" max="400" step="10" value="180"></label></div>
+      <p id="care-paid" aria-live="polite"></p>
+      <p class="fine">When the first money runs out, food money continues a month at a time until the animal is adopted. If it's adopted sooner, what's left goes to another animal.</p>
+      <p class="fine" id="care-forecast"></p>
       <h3>Why this estimate</h3>
       <p id="typical"></p>
       <ul id="why"></ul>

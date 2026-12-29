@@ -2,7 +2,7 @@
 // The money comes only from rules.js and replay.js. The 3D pictures in look/ are told what to show.
 import { PAYS } from "./rules.js";
 import { playMonth, historyOf, daysIn } from "./replay.js";
-import { estimate, costOf, beads, FOOD } from "./care.js";
+import { estimate, costOf, paidBy, beads, FOOD, MONTH } from "./care.js";
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -191,7 +191,8 @@ const reckon = a => { const e = estimate(model, a.facts); a.cost = costOf(e.days
 function showCare() {
   const a = s.animals[caring], x = a.facts, e = estimate(model, x), n = beads(e.p), days = Math.round(e.days), food = costOf(e.days, x), nearest = AGES.reduce((b, m, i) => Math.abs(m - x.Age) < Math.abs(AGES[b] - x.Age) ? i : b, 0);
   $("care-title").textContent = `Of 100 animals like ${a.name}, about ${n[4]} would still be waiting after 100 days.`;
-  $("care-days").textContent = `Plan at least ${days} days`; $("care-cost").textContent = `${rm(food)} of food at ${rm(FOOD[x.Type])} a day${x.Quantity > 1 ? ` for each of ${x.Quantity}` : ""}` + (a.vet ? `, plus ${rm(a.vet)} for ${a.need.replace("Food and ", "")}` : "");
+  $("care-days").textContent = `Plan ${days} days now`; $("care-cost").textContent = `${rm(food)} of food at ${rm(FOOD[x.Type])} a day${x.Quantity > 1 ? ` for each of ${x.Quantity}` : ""}` + (a.vet ? `, plus ${rm(a.vet)} for ${a.need.replace("Food and ", "")}` : "");
+  $("care-forecast").textContent = `To know how much to raise, RainBowl forecasts about ${Math.round(e.forecast)} days for ${a.name}, or ${rm(costOf(e.forecast, x))} of food. This part is an estimate, since the listings stop at day 100.`; showWait();
   $("typical").textContent = `A typical listing needs about ${Math.round(e.typical)} days. These facts moved ${a.name}'s estimate the most:`;
   const top = e.why.filter(w => Math.abs(w.days) >= .5).slice(0, 5), most = Math.max(12, ...top.map(w => Math.abs(w.days)));
   $("why").replaceChildren(...top.map(w => { const d = Math.round(w.days), bar = el("i", { className: d > 0 ? "more" : "less" }); bar.style.setProperty("--w", Math.abs(w.days) / most); return el("li", {}, el("span", { textContent: SAY[w.fact](x) }), el("span", { className: "bar" }, bar), el("b", { textContent: `${d > 0 ? "+" : "−"}${many(Math.abs(d), "day")}` })); }));
@@ -199,6 +200,14 @@ function showCare() {
   $("care-age").value = nearest; $("care-age-out").textContent = old(x.Age).replace(" old", ""); $("care-photos").value = x.PhotoAmt; $("care-photos-out").textContent = x.PhotoAmt || "None"; $("care-count").value = x.Quantity; $("care-count-out").textContent = x.Quantity; ["care-age", "care-photos", "care-count"].forEach(slide);
   [...$("who").children].forEach((b, i) => b.setAttribute("aria-pressed", i === caring));
   look.sempoa?.write(`100 like ${a.name}`); look.sempoa?.seat(slug(a.name)); look.sempoa?.count(n);
+}
+const LONGEST = 400;                         // the last day on the "still waiting" slider
+function showWait() {                        // one bag for the plan, then a bag for each month the animal is still waiting
+  const a = s.animals[caring], x = a.facts, days = Math.round(estimate(model, x).days), day = +$("care-wait").value, pay = paidBy(day, days, x), bags = 1 + Math.round((LONGEST - days) / MONTH), row = $("bags");
+  while (row.children.length > bags) row.lastChild.remove(); while (row.children.length < bags) row.append(el("i"));
+  [...row.children].forEach((b, i) => { b.style.flexGrow = i ? Math.min(MONTH, LONGEST - days - (i - 1) * MONTH) : days; b.className = i <= pay.topUps ? "paid" : ""; });
+  $("care-wait-name").textContent = `${a.name} is still waiting on`; $("care-wait-out").textContent = `day ${day}`; slide("care-wait");
+  $("care-paid").textContent = pay.topUps ? `${rm(pay.first)} at the start, then ${many(pay.topUps, "monthly top-up")} of ${rm(pay.month)}. That's ${rm(pay.total)} so far.` : `${rm(pay.first)} at the start covers this. No top-ups yet.`;
 }
 function tune(key, value) { const a = s.animals[caring]; a.facts[key] = value; reckon(a); showAnimals(); rebuild(); showCare(); }
 
@@ -251,7 +260,7 @@ function wire() {
   $("pot").oninput = e => { s.pot = e.target.value * 100; rebuild(); };
   $("play").onclick = () => setPlaying(!timer);
   $("day").oninput = e => goTo(+e.target.value);                              // arrow keys
-  $("care-age").oninput = e => tune("Age", AGES[e.target.value]); $("care-photos").oninput = e => tune("PhotoAmt", +e.target.value); $("care-count").oninput = e => tune("Quantity", +e.target.value);
+  $("care-wait").oninput = showWait; $("care-age").oninput = e => tune("Age", AGES[e.target.value]); $("care-photos").oninput = e => tune("PhotoAmt", +e.target.value); $("care-count").oninput = e => tune("Quantity", +e.target.value);
   $("meet-why").onclick = () => { caring = met; showCare(); $("care").scrollIntoView({ behavior: still.matches ? "auto" : "smooth" }); };
   $("meet-close").onclick = () => { const i = met; meet(-1); $("bowls").children[i]?.firstChild.focus({ preventScroll: true }); };
   addEventListener("keydown", e => { if (e.key === "Escape" && met >= 0) $("meet-close").click(); });
